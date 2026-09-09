@@ -75,7 +75,7 @@ def _validated_scenario_config(config):
     return validate_scenario_config(
         replace(
             config,
-            cache=replace(config.cache, num_gpu_blocks_override=512),
+            cache=replace(config.cache, num_gpu_blocks_override=513),
             workload=replace(
                 config.workload,
                 isl=272,

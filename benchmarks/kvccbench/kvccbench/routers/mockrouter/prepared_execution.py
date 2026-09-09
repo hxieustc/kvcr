@@ -54,11 +54,13 @@ def execute_prepared_request(
     transfer_parameters: dict[str, Any] | None = None
     plan: dict[str, Any] | None = None
     if prepared.remote_block_hashes:
-        plan = context.deps.make_router_hint(
+        hint = context.deps.make_router_hint(
+            prepared.request_id,
             prepared.source_control_endpoint,
             prepared.remote_block_hashes,
         )
-        transfer_parameters = {"router_hint": plan}
+        plan = hint["actions"][0]["payload"]
+        transfer_parameters = {"kv_hint": hint}
     remote = context.deps.generate(
         target,
         context.config,

@@ -7,7 +7,7 @@ seed = 0
 
 [model]
 name = "/images/models/Qwen/Qwen3-4B"
-max_model_len = 8288
+max_model_len = 8256
 block_size = 32
 dtype = "bfloat16"
 

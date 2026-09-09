@@ -40,7 +40,7 @@ and `tensor_parallel_size = 1`.
 | --- | --- | --- | --- |
 | `model.name` | `Qwen/Qwen3-0.6B-FP8` | `--model`, `KVCCBENCH_MODEL` | Model/tokenizer identifier |
 | `model.revision` | unset | TOML only | Optional model revision |
-| `model.max_model_len` | `304` | TOML only | vLLM maximum model length |
+| `model.max_model_len` | `288` | TOML only | vLLM maximum model length |
 | `model.block_size` | `16` | TOML only | KV block size in tokens |
 | `model.dtype` | `auto` | TOML only | Passed to vLLM |
 
@@ -134,7 +134,7 @@ The local functional scenario validates these exact relationships:
 
 ```text
 isl = (cacheable_prompt_blocks + 1) * block_size
-isl + osl <= max_model_len <= num_gpu_blocks_override * block_size
+isl + osl <= max_model_len <= (num_gpu_blocks_override - 1) * block_size
 1 <= concurrency <= preparation_batch_size <= worker_count
 num_gpu_blocks_override >= ceil((isl + osl) / block_size) + 1
 ```

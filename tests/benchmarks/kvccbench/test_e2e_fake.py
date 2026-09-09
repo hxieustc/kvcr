@@ -112,7 +112,7 @@ def _args(tmp_path: Path) -> list[str]:
     config_path.write_text(
         """
 [model]
-max_model_len = 304
+max_model_len = 288
 
 [cache]
 num_gpu_blocks_override = 19

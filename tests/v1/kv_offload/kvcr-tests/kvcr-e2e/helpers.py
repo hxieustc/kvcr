@@ -726,7 +726,7 @@ def make_worker_cmd(config: HarnessConfig, worker_index: int) -> list[str]:
     num_gpu_blocks = (
         math.ceil((prompt_tokens + config.max_output_tokens) / config.block_size) + 1
     )
-    max_model_len = num_gpu_blocks * config.block_size
+    max_model_len = (num_gpu_blocks - 1) * config.block_size
     return [
         str(config.python),
         str(WORKER_ENTRYPOINT),

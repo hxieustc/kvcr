@@ -114,7 +114,12 @@ def execute_legacy_request(
     context.progress.milestone("target-cache", "cold target verified", worker_id=1)
 
     source_endpoint = f"tcp://127.0.0.1:{context.config.control_ports[0]}"
-    plan = context.deps.make_router_hint(source_endpoint, block_hashes)
+    hint = context.deps.make_router_hint(
+        request.request_id,
+        source_endpoint,
+        block_hashes,
+    )
+    plan = hint["actions"][0]["payload"]
     context.progress.milestone(
         "execution",
         "starting remote-G2 request",
@@ -129,7 +134,7 @@ def execute_legacy_request(
             input_text=prompt_text,
             token_ids=prompt_token_ids,
             seed=request.sampling_seed,
-            kv_transfer_params={"router_hint": plan},
+            kv_transfer_params={"kv_hint": hint},
         )
         observation = collect_transfer_observation(
             source_worker=source,

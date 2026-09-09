@@ -648,7 +648,7 @@ def test_example_configs_load() -> None:
         validate_scenario_config(local)
         assert local.kvcc.agent_port_base == 23380
         assert local.run.router == "mockrouter"
-        assert local.model.max_model_len == 304
+        assert local.model.max_model_len == 288
         assert local.model.block_size == 16
         assert local.cache.num_gpu_blocks_override == 19
         assert local.cache.cpu_bytes_to_use == 1_000_000_000

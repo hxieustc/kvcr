@@ -63,6 +63,19 @@ def install_kvcr_test_fork_bridge(async_llm_cls: type) -> classmethod:
     return current_factory
 
 
+def _kv_fetch_payload(hint: object) -> dict[str, object] | None:
+    if not isinstance(hint, Mapping):
+        return None
+    actions = hint.get("actions")
+    if not isinstance(actions, list):
+        return None
+    for action in actions:
+        if isinstance(action, Mapping) and action.get("action_type") == "kv.fetch":
+            payload = action.get("payload")
+            return dict(payload) if isinstance(payload, Mapping) else None
+    return None
+
+
 def install_router_decision_probe(handlers_module: Any) -> Callable[..., Any]:
     current_builder = handlers_module.build_sampling_params
     original_builder = getattr(
@@ -83,16 +96,11 @@ def install_router_decision_probe(handlers_module: Any) -> Callable[..., Any]:
             token_ids=request.get("token_ids"),
             extra_args=extra_args,
         )
-        kv_tp = (
-            extra_args.get("kv_transfer_params")
-            if isinstance(extra_args, dict)
-            else None
-        )
-        router_hint = kv_tp.get("router_hint") if isinstance(kv_tp, dict) else None
+        plan = _kv_fetch_payload(request.get("kv_hint"))
         emit(
             "router_decision",
-            plan=router_hint,
-            no_plan_reason="no_router_hint" if router_hint is None else None,
+            plan=plan,
+            no_plan_reason="no_router_hint" if plan is None else None,
         )
         return current_builder(request, *args, **kwargs)
 
@@ -303,7 +311,7 @@ class ObservableKVCR(KVCR):
         request_id: str | None = None,
     ) -> None:
         super().submit_hint(hints=hints, request_id=request_id)
-        normalized_hints = dict(hints)
+        normalized_hints = _kv_fetch_payload(hints) or {}
         emit(
             "submit_hint",
             keys=[],

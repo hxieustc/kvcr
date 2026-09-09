@@ -145,7 +145,7 @@ def validate_scenario_config(
             "num_gpu_blocks_override must be at least "
             f"{minimum_blocks} for scenario geometry"
         )
-    configured_token_capacity = configured_blocks * config.model.block_size
+    configured_token_capacity = (configured_blocks - 1) * config.model.block_size
     if config.model.max_model_len > configured_token_capacity:
         raise ValueError("max_model_len must not exceed configured G1 token capacity")
     return config

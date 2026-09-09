@@ -161,16 +161,7 @@ def test_execute_prepared_dynamo_request_builds_plan_and_result() -> None:
         (
             tuple(range(16)),
             202,
-            {
-                "kvccbench_request_id": "request-0",
-                "kv_transfer_params": {
-                    "router_hint": {
-                        "source_control_endpoint": "tcp://source",
-                        "block_hashes": [11, 12],
-                        "target_cached_prefix_blocks": 0,
-                    }
-                },
-            },
+            {"kvccbench_request_id": "request-0"},
             7,
         )
     ]

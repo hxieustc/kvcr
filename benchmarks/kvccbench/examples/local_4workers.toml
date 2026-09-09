@@ -7,7 +7,7 @@ seed = 0
 
 [model]
 name = "Qwen/Qwen3-0.6B-FP8"
-max_model_len = 304
+max_model_len = 288
 block_size = 16
 dtype = "auto"
 

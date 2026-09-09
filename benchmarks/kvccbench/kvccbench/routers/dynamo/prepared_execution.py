@@ -49,10 +49,7 @@ def execute_prepared_dynamo_request(
             "block_hashes": list(prepared.remote_block_hashes),
             "target_cached_prefix_blocks": 0,
         }
-        extra_args = {
-            "kvccbench_request_id": prepared.request_id,
-            "kv_transfer_params": {"router_hint": plan},
-        }
+        extra_args = {"kvccbench_request_id": prepared.request_id}
     remote, chunks, timestamps, generation_start = context.deps.generate(
         context.config,
         context.router,

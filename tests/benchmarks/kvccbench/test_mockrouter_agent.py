@@ -113,12 +113,7 @@ def _generate_request() -> dict[str, object]:
         "temperature": 0.0,
         "ignore_eos": True,
         "seed": 4,
-        "kv_transfer_params": {
-            "router_hint": {
-                "source_control_endpoint": "tcp://127.0.0.1:23280",
-                "block_hashes": [11],
-            }
-        },
+        "kv_transfer_params": {"kv_hint": {"protocol_version": "0.1"}},
     }
 
 
@@ -131,23 +126,19 @@ def test_parse_request_rejects_malformed_input() -> None:
         parse_request('{"operation":"generate"}')
 
 
-def test_generate_propagates_router_hint_and_returns_raw_output() -> None:
+def test_generate_propagates_kv_hint_and_returns_raw_output() -> None:
     async def run():
         engine = FakeEngine()
         agent = WorkerAgent(engine)
+        request = _generate_request()
 
-        response = await agent.handle(_generate_request())
+        response = await agent.handle(request)
 
         prompt, sampling, request_id = engine.calls[0]
         assert prompt["prompt_token_ids"] == [1, 2]
         assert request_id == "request-0"
         assert sampling.extra_args == {
-            "kv_transfer_params": {
-                "router_hint": {
-                    "source_control_endpoint": "tcp://127.0.0.1:23280",
-                    "block_hashes": [11],
-                }
-            }
+            "kv_transfer_params": request["kv_transfer_params"]
         }
         assert response["request_id"] == "request-0"
         assert response["input"] == {"text": "input", "token_ids": [1, 2]}

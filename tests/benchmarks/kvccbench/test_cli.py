@@ -26,7 +26,7 @@ def _write_valid_scenario_config(tmp_path: Path) -> Path:
     config_path.write_text(
         """
 [model]
-max_model_len = 304
+max_model_len = 288
 block_size = 16
 
 [cache]
@@ -371,7 +371,7 @@ def test_valid_dry_run_preserves_scenario_geometry(tmp_path: Path, capsys) -> No
     assert main(["run", "--dry-run", "--config", str(config_path)]) == 0
 
     output = json.loads(capsys.readouterr().out)
-    assert output["model"]["max_model_len"] == 304
+    assert output["model"]["max_model_len"] == 288
     assert output["cache"]["num_gpu_blocks_override"] == 19
     assert output["workload"]["isl"] == 272
     assert output["workload"]["shared_prefix_ratio"] == 0.0

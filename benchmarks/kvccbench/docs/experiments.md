@@ -118,7 +118,7 @@ Keep the geometry consistent:
 ```text
 isl = (cacheable_prompt_blocks + 1) * 32
 miss_blocks = cacheable_prompt_blocks - assignment_local_blocks - assignment_remote_blocks
-model.max_model_len <= cache.num_gpu_blocks_override * 32
+model.max_model_len <= (cache.num_gpu_blocks_override - 1) * 32
 ```
 
 For controlled host-residency experiments, keep

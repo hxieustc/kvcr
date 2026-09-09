@@ -196,6 +196,9 @@ def test_mockrouter_generation_module_owns_agent_generate_rpc() -> None:
 
     config = SimpleNamespace(max_output_tokens=7)
     validated: list[dict[str, object]] = []
+    kv_transfer_params = {
+        "kv_hint": make_router_hint("request-0", "tcp://127.0.0.1:23280", (99,))
+    }
 
     assert generation.generate.__module__.endswith(".routers.mockrouter.generation")
     assert (
@@ -207,7 +210,7 @@ def test_mockrouter_generation_module_owns_agent_generate_rpc() -> None:
             input_text="prompt",
             token_ids=[1, 2],
             seed=11,
-            kv_transfer_params={"router_hint": {"block_hashes": [99]}},
+            kv_transfer_params=kv_transfer_params,
         )
         is response
     )
@@ -222,7 +225,7 @@ def test_mockrouter_generation_module_owns_agent_generate_rpc() -> None:
                 "temperature": 0.0,
                 "ignore_eos": True,
                 "seed": 11,
-                "kv_transfer_params": {"router_hint": {"block_hashes": [99]}},
+                "kv_transfer_params": kv_transfer_params,
             },
         )
     ]
@@ -411,7 +414,7 @@ def _validated_scenario_config(config):
     return validate_scenario_config(
         replace(
             config,
-            cache=replace(config.cache, num_gpu_blocks_override=512),
+            cache=replace(config.cache, num_gpu_blocks_override=513),
             workload=replace(
                 config.workload,
                 isl=272,
@@ -441,7 +444,7 @@ def test_mockrouter_config_scales_worker_resources(
     benchmark = validate_scenario_config(
         replace(
             benchmark,
-            model=replace(benchmark.model, max_model_len=304),
+            model=replace(benchmark.model, max_model_len=288),
             cache=replace(benchmark.cache, num_gpu_blocks_override=19),
             workload=replace(
                 benchmark.workload,
@@ -460,7 +463,7 @@ def test_mockrouter_config_scales_worker_resources(
     )
     assert len(set(harness.all_ports)) == len(harness.all_ports)
     assert harness.num_gpu_blocks == 19
-    assert harness.max_model_len == 304
+    assert harness.max_model_len == 288
 
 
 @pytest.mark.parametrize("num_gpu_blocks", [19, 20])
@@ -478,7 +481,7 @@ def test_mockrouter_harness_uses_configured_model_and_g1_limits(
     )
     benchmark = replace(
         benchmark,
-        model=replace(benchmark.model, max_model_len=304),
+        model=replace(benchmark.model, max_model_len=288),
         cache=replace(
             benchmark.cache,
             num_gpu_blocks_override=num_gpu_blocks,
@@ -488,9 +491,9 @@ def test_mockrouter_harness_uses_configured_model_and_g1_limits(
     harness = MockRouterHarnessConfig.from_benchmark(benchmark, tmp_path)
     command = make_worker_command(harness, 0)
 
-    assert harness.max_model_len == 304
+    assert harness.max_model_len == 288
     assert harness.num_gpu_blocks == num_gpu_blocks
-    assert command[command.index("--max-model-len") + 1] == "304"
+    assert command[command.index("--max-model-len") + 1] == "288"
     assert command[command.index("--num-gpu-blocks-override") + 1] == str(
         num_gpu_blocks
     )
@@ -741,15 +744,26 @@ def test_mockrouter_worker_close_orders_cleanup_and_preserves_failures() -> None
 
 
 def test_make_router_hint_matches_current_kvcc_contract() -> None:
-    assert make_router_hint("tcp://127.0.0.1:23280", (11, 22, 33)) == {
-        "source_control_endpoint": "tcp://127.0.0.1:23280",
-        "block_hashes": [11, 22, 33],
+    assert make_router_hint("request-0", "tcp://127.0.0.1:23280", (11, 22, 33)) == {
+        "protocol_version": "0.1",
+        "message_id": "request-0",
+        "actions": [
+            {
+                "action_id": "a1",
+                "action_type": "kv.fetch",
+                "action_version": "1.0",
+                "payload": {
+                    "source_control_endpoint": "tcp://127.0.0.1:23280",
+                    "block_hashes": [11, 22, 33],
+                },
+            }
+        ],
     }
 
     with pytest.raises(ValueError, match="block hash"):
-        make_router_hint("tcp://127.0.0.1:23280", ())
+        make_router_hint("request-0", "tcp://127.0.0.1:23280", ())
     with pytest.raises(ValueError, match="endpoint"):
-        make_router_hint("", (11,))
+        make_router_hint("request-0", "", (11,))
 
 
 def test_agent_client_validates_correlated_json_response() -> None:
@@ -1025,10 +1039,11 @@ def test_mockrouter_router_builds_hint_and_uses_direct_target_agent(
         call for call in workers[1].client.calls if call[0] == "generate"
     ][0]
     assert target_generate[2]["kv_transfer_params"] == {
-        "router_hint": {
-            "source_control_endpoint": "tcp://127.0.0.1:23280",
-            "block_hashes": list(planned_hashes),
-        }
+        "kv_hint": make_router_hint(
+            "request-0",
+            "tcp://127.0.0.1:23280",
+            planned_hashes,
+        )
     }
     assert result.baseline_output_ids == (7, 8)
     assert result.remote_output_ids == (7, 8)
@@ -1458,7 +1473,7 @@ def test_mockrouter_health_checks_use_unique_request_ids(tmp_path: Path) -> None
     assert len(client.request_ids) == 3
 
 
-def test_mockrouter_zero_ratio_omits_router_hint(
+def test_mockrouter_zero_ratio_omits_kv_hint(
     tmp_path: Path,
     monkeypatch,
 ) -> None:

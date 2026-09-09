@@ -393,7 +393,7 @@ def test_generate_forwards_sampling_seed() -> None:
     }
 
 
-def test_router_probe_reports_resolved_sampling_params(
+def test_router_probe_reports_hint_and_resolved_sampling_params(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from benchmarks.kvccbench.kvccbench.worker import entrypoint as worker_entrypoint
@@ -414,8 +414,22 @@ def test_router_probe_reports_resolved_sampling_params(
     )
 
     worker_entrypoint.install_router_decision_probe(handlers)
+    plan = {
+        "source_control_endpoint": "tcp://127.0.0.1:23280",
+        "block_hashes": [11, 12],
+    }
     result = handlers.build_sampling_params(
-        {"extra_args": {"kvccbench_request_id": "request-7"}}
+        {
+            "extra_args": {"kvccbench_request_id": "request-7"},
+            "kv_hint": {
+                "actions": [
+                    {
+                        "action_type": "kv.fetch",
+                        "payload": plan,
+                    }
+                ]
+            },
+        }
     )
 
     assert result is params
@@ -427,8 +441,8 @@ def test_router_probe_reports_resolved_sampling_params(
         "router_decision",
         {
             "benchmark_request_id": "request-7",
-            "plan": None,
-            "no_plan_reason": "no_router_hint",
+            "plan": plan,
+            "no_plan_reason": None,
         },
     )
 
@@ -984,7 +998,7 @@ def test_harness_uses_configured_model_and_g1_limits(
     )
     config = replace(
         config,
-        model=replace(config.model, max_model_len=304),
+        model=replace(config.model, max_model_len=288),
         cache=replace(config.cache, num_gpu_blocks_override=num_gpu_blocks),
     )
 
@@ -995,12 +1009,12 @@ def test_harness_uses_configured_model_and_g1_limits(
     assert harness.vllm_dir == checkout.resolve()
     assert harness.control_ports == (23280, 23281)
     assert harness.num_gpu_blocks == num_gpu_blocks
-    assert harness.max_model_len == 304
+    assert harness.max_model_len == 288
     assert command[0] == sys.executable
     assert command[1].endswith("worker_entrypoint.py")
     assert Path(command[1]).is_file()
     assert command[command.index("--model") + 1] == config.model.name
-    assert command[command.index("--max-model-len") + 1] == "304"
+    assert command[command.index("--max-model-len") + 1] == "288"
     assert command[command.index("--num-gpu-blocks-override") + 1] == str(
         num_gpu_blocks
     )

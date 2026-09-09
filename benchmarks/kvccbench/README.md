@@ -26,7 +26,8 @@ for parity checks.
 | Dynamo | `--router dynamo` | Mockrouter requirements plus Dynamo runtime/LLM packages | Dynamo observes residency and supplies the hint |
 
 Both routers use the same KVCC request contract at the vLLM boundary:
-`SamplingParams.extra_args["kv_transfer_params"]["router_hint"]`.
+`SamplingParams.extra_args["kv_transfer_params"]["kv_hint"]`, containing the
+KV hint protocol envelope.
 
 ## Architecture
 

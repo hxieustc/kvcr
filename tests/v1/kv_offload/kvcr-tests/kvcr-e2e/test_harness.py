@@ -410,7 +410,7 @@ def test_worker_cache_geometry_matches_model_limit():
     expected_num_gpu_blocks = (
         math.ceil((prompt_tokens + TEST_CONFIG.max_output_tokens) / BLOCK_SIZE) + 1
     )
-    expected_max_model_len = expected_num_gpu_blocks * BLOCK_SIZE
+    expected_max_model_len = (expected_num_gpu_blocks - 1) * BLOCK_SIZE
     command = make_worker_cmd(TEST_CONFIG, 0)
     assert command[command.index("--max-model-len") + 1] == str(expected_max_model_len)
     assert command[command.index("--num-gpu-blocks-override") + 1] == str(
@@ -610,7 +610,7 @@ def test_worker_command_configures_tiering_and_events(worker):
     expected_num_gpu_blocks = (
         math.ceil((prompt_tokens + TEST_CONFIG.max_output_tokens) / BLOCK_SIZE) + 1
     )
-    expected_max_model_len = expected_num_gpu_blocks * BLOCK_SIZE
+    expected_max_model_len = (expected_num_gpu_blocks - 1) * BLOCK_SIZE
     assert command[command.index("--max-model-len") + 1] == str(expected_max_model_len)
     assert command[command.index("--block-size") + 1] == str(BLOCK_SIZE)
     assert command[command.index("--gpu-memory-utilization") + 1] == "0.1"
@@ -1181,19 +1181,28 @@ def test_router_decision_probe_emits_router_hint(monkeypatch, capsys):
 
     handlers = SimpleNamespace(build_sampling_params=build_sampling_params)
     worker_entrypoint.install_router_decision_probe(handlers)
-    router_hint = {
+    plan = {
         "source_control_endpoint": "tcp://127.0.0.1:23280",
         "block_hashes": [11, 22],
         "target_cached_prefix_blocks": 0,
     }
-    request = {"extra_args": {"kv_transfer_params": {"router_hint": router_hint}}}
+    request = {
+        "kv_hint": {
+            "actions": [
+                {
+                    "action_type": "kv.fetch",
+                    "payload": plan,
+                }
+            ]
+        }
+    }
 
     assert handlers.build_sampling_params(request) == "sampling-params"
     record = parse_probe_records(capsys.readouterr().out)[0]
     assert record == {
         "operation": "router_decision",
         "worker": "test-worker",
-        "plan": router_hint,
+        "plan": plan,
         "no_plan_reason": None,
     }
 
@@ -1325,14 +1334,29 @@ def test_observable_kvcr_submit_hint_delegates_and_emits(monkeypatch, capsys):
         calls.append((hints, request_id))
 
     monkeypatch.setattr(KVCR, "submit_hint", fake_submit_hint)
-    hints = {
+    plan = {
         "source_control_endpoint": "tcp://peer",
         "block_hashes": [1, 2],
         "mode": "move",
         "priority": 3,
     }
+    hints = {
+        "actions": [
+            {
+                "action_type": "kv.fetch",
+                "payload": plan,
+            }
+        ]
+    }
 
-    observable = _observable_kvcr()
+    observable = _observable_kvcr(
+        bindings=KVCRBindings(
+            request_pin=lambda keys: PinRequestId(0),
+            poll_pin_results=lambda: (),
+            release_pin=lambda pin_handle: True,
+            framework_control=SimpleNamespace(endpoint="tcp://local", recv=lambda: []),
+        )
+    )
     capsys.readouterr()
     observable.submit_hint(
         hints,
@@ -1347,7 +1371,7 @@ def test_observable_kvcr_submit_hint_delegates_and_emits(monkeypatch, capsys):
             "keys": [],
             "src": "tcp://peer",
             "mode": "move",
-            "hints": hints,
+            "hints": plan,
             "request_id": "req-1",
         }
     ]

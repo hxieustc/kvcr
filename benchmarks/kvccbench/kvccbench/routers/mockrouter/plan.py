@@ -9,6 +9,7 @@ from vllm.v1.core.kv_cache_utils import ExternalBlockHash
 
 
 def make_router_hint(
+    message_id: str,
     source_control_endpoint: str,
     block_hashes: tuple[ExternalBlockHash, ...],
 ) -> dict[str, Any]:
@@ -17,8 +18,19 @@ def make_router_hint(
     if not block_hashes:
         raise ValueError("router hint requires at least one block hash")
     return {
-        "source_control_endpoint": source_control_endpoint,
-        "block_hashes": list(block_hashes),
+        "protocol_version": "0.1",
+        "message_id": message_id,
+        "actions": [
+            {
+                "action_id": "a1",
+                "action_type": "kv.fetch",
+                "action_version": "1.0",
+                "payload": {
+                    "source_control_endpoint": source_control_endpoint,
+                    "block_hashes": list(block_hashes),
+                },
+            }
+        ],
     }
 
 

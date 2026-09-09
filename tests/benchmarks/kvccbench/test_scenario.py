@@ -132,7 +132,7 @@ def _valid_scenario_config():
     config = resolve_config(environ={})
     return replace(
         config,
-        model=replace(config.model, max_model_len=304),
+        model=replace(config.model, max_model_len=288),
         cache=replace(config.cache, num_gpu_blocks_override=19),
         workload=replace(
             config.workload,
@@ -207,8 +207,8 @@ def test_scenario_config_validation_rejects_insufficient_g1_blocks() -> None:
 def test_scenario_config_validation_rejects_model_length_above_g1_capacity() -> None:
     config = _valid_scenario_config()
     configured_token_capacity = (
-        config.cache.num_gpu_blocks_override * config.model.block_size
-    )
+        config.cache.num_gpu_blocks_override - 1
+    ) * config.model.block_size
     config = replace(
         config,
         model=replace(

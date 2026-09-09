@@ -59,7 +59,9 @@ class MockRouterDependencies:
     eviction_prompt_token_ids: Callable[[Sequence[int], int], tuple[int, ...]]
     wait_for_host_only_prompt: Callable[..., tuple[ExternalBlockHash, ...]]
     drain_kv_events: Callable[..., None]
-    make_router_hint: Callable[[str, tuple[ExternalBlockHash, ...]], dict[str, Any]]
+    make_router_hint: Callable[
+        [str, str, tuple[ExternalBlockHash, ...]], dict[str, Any]
+    ]
     wait_for_operation: Callable[..., list[dict[str, Any]]]
     parse_probe_records: Callable[[str], list[dict[str, Any]]]
     validate_transfer_evidence: Callable[..., TransferEvidence]
