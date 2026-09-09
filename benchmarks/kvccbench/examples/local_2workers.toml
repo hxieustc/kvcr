@@ -1,0 +1,55 @@
+[run]
+name = "kvccbench-local-2workers"
+output_dir = "/tmp/kvccbench"
+mode = "local"
+router = "mockrouter"
+seed = 0
+
+[model]
+name = "Qwen/Qwen3-0.6B-FP8"
+max_model_len = 304
+block_size = 16
+dtype = "auto"
+
+[cache]
+gpu_memory_utilization = 0.10
+num_gpu_blocks_override = 19
+cpu_bytes_to_use = 1000000000
+enable_external_pinning = true
+enable_prefix_caching = true
+
+[kvcc]
+control_host = "0.0.0.0"
+control_advertise_host = "127.0.0.1"
+control_port_base = 23280
+agent_port_base = 23380
+control_timeout_ms = 5000
+eager_ctrl_connect = false
+early_remote_pin = false
+
+[sampling]
+temperature = 0.0
+ignore_eos = true
+
+[workload]
+mode = "synthetic"
+isl = 272
+osl = 8
+num_requests = 100
+warmup_requests = 10
+concurrency = 2
+remote_g2_ratio = 0.0
+shared_prefix_ratio = 0.0
+pairing_policy = "all_ordered_pairs"
+cacheable_prompt_blocks = 16
+preparation_batch_size = 2
+
+[[workers]]
+id = 0
+gpus = [0]
+tensor_parallel_size = 1
+
+[[workers]]
+id = 1
+gpus = [1]
+tensor_parallel_size = 1
