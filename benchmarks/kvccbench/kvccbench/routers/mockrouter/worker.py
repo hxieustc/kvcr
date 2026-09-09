@@ -133,10 +133,10 @@ def make_worker_command(
             "self_describing_kv_events": True,
             "secondary_tiers": [
                 {
-                    "type": "kvcc",
+                    "type": "kvcr",
                     "router_capabilities": ["router_hint"],
                     "control_host": "0.0.0.0",
-                    "control_port": config.control_ports[worker_index],
+                    "control_ports": [config.control_ports[worker_index]],
                     "control_advertise_host": "127.0.0.1",
                     "operation_timeout_ms": config.operation_timeout_ms,
                     "eager_ctrl_connect": config.eager_ctrl_connect,

@@ -20,10 +20,10 @@ from benchmarks.kvccbench.kvccbench.routers.mockrouter.agent import (
 )
 from benchmarks.kvccbench.kvccbench.worker.entrypoint import (
     ObservableControlChannel,
-    ObservableKVCC,
+    ObservableKVCR,
     install_benchmark_probes,
 )
-from vllm.v1.kv_offload.tiering.kvcc import manager as kvcc_manager
+from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
 
 def test_mockrouter_agent_module_owns_worker_agent_protocol() -> None:
@@ -94,13 +94,13 @@ class FakeEngine:
 
 
 def test_benchmark_probe_installer_is_dynamo_independent(monkeypatch) -> None:
-    monkeypatch.setattr(kvcc_manager, "KVCC", object())
-    monkeypatch.setattr(kvcc_manager, "ZmqPeerControlChannel", object())
+    monkeypatch.setattr(kvcr_manager, "KVCR", object())
+    monkeypatch.setattr(kvcr_manager, "ZmqPeerControlChannel", object())
 
     install_benchmark_probes()
 
-    assert kvcc_manager.KVCC is ObservableKVCC
-    assert kvcc_manager.ZmqPeerControlChannel is ObservableControlChannel
+    assert kvcr_manager.KVCR is ObservableKVCR
+    assert kvcr_manager.ZmqPeerControlChannel is ObservableControlChannel
 
 
 def _generate_request() -> dict[str, object]:

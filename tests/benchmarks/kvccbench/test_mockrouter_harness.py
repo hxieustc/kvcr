@@ -575,6 +575,9 @@ def test_worker_command_runs_direct_agent_with_self_describing_events(
     extra = transfer["kv_connector_extra_config"]
     assert extra["self_describing_kv_events"] is True
     tier = extra["secondary_tiers"][0]
+    assert tier["type"] == "kvcr"
+    assert tier["control_ports"] == [config.control_ports[0]]
+    assert "control_port" not in tier
     assert tier["router_capabilities"] == ["router_hint"]
     assert tier["opportunistic_query"] is False
     assert tier["operation_timeout_ms"] == 30000

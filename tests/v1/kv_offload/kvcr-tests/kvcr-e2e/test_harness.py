@@ -44,7 +44,7 @@ from kvcr.config import (
     KVCRBackendConfigs,
     KVCRConfig,
     KVCRGuardConfig,
-    LocalDramInfo,
+    LocalDramOptions,
 )
 from kvcr.types import (
     BlockKey,
@@ -90,7 +90,11 @@ def _observable_kvcr(
     guard_config: KVCRGuardConfig | None = None,
     nixl_agent=None,
 ):
-    config = config or KVCRConfig(nixl_agent_name="test-transport", nixl_listen_port=1)
+    config = config or KVCRConfig(
+        pool_layouts=[("", 4096)],
+        nixl_agent_name="test-transport",
+        nixl_listen_port=1,
+    )
     bindings = bindings or KVCRBindings(
         request_pin=lambda keys: PinRequestId(0),
         poll_pin_results=lambda: (),
@@ -109,14 +113,18 @@ def _observable_kvcr(
         )
 
 
-def test_descriptor_checksum_hashes_exact_memory_span():
-    data = b"remote-kv-block"
-    buffer, descriptor = _memory_descriptor(data)
+def test_descriptor_checksum_hashes_all_pool_segments_in_order():
+    first_data = b"remote-kv-"
+    second_data = b"block"
+    first_buffer, first_descriptor = _memory_descriptor(first_data)
+    second_buffer, second_descriptor = _memory_descriptor(second_data)
 
     assert (
-        worker_hooks.descriptor_checksum(descriptor) == hashlib.sha256(data).hexdigest()
+        worker_hooks.descriptor_checksum([first_descriptor, second_descriptor])
+        == hashlib.sha256(first_data + second_data).hexdigest()
     )
-    assert buffer.raw.startswith(data)
+    assert first_buffer.raw.startswith(first_data)
+    assert second_buffer.raw.startswith(second_data)
 
 
 def test_checksum_pinning_emits_source_digest(monkeypatch):
@@ -126,7 +134,7 @@ def test_checksum_pinning_emits_source_digest(monkeypatch):
 
     class FakePinning:
         def poll_pin_results(self):
-            return [(PinRequestId(3), ("pin", {key: descriptor}))]
+            return [(PinRequestId(3), ("pin", {key: [descriptor]}))]
 
     emitted = []
     monkeypatch.setattr(
@@ -137,7 +145,9 @@ def test_checksum_pinning_emits_source_digest(monkeypatch):
     delegate = FakePinning()
     pinning = worker_hooks.ChecksumPinning(delegate.poll_pin_results)
 
-    assert pinning.poll_pin_results() == [(PinRequestId(3), ("pin", {key: descriptor}))]
+    assert pinning.poll_pin_results() == [
+        (PinRequestId(3), ("pin", {key: [descriptor]}))
+    ]
     assert emitted == [
         {
             "operation": "source_checksum",
@@ -153,7 +163,7 @@ def test_observable_kvcr_emits_source_checksum_from_pin_results(monkeypatch):
     key = BlockKey(b"key")
     data = b"callback-source-kv"
     buffer, descriptor = _memory_descriptor(data)
-    completed = [(PinRequestId(3), ("pin", {key: descriptor}))]
+    completed = [(PinRequestId(3), ("pin", {key: [descriptor]}))]
 
     def poll_pin_results():
         results = completed[:]
@@ -194,7 +204,11 @@ def test_observable_kvcr_uses_resolved_local_dram_for_source_checksums(monkeypat
     buffer, descriptor = _memory_descriptor(data)
     submitted = []
     emitted = []
-    config = KVCRConfig(nixl_agent_name="test-transport", nixl_listen_port=1)
+    config = KVCRConfig(
+        pool_layouts=[("", len(data))],
+        nixl_agent_name="test-transport",
+        nixl_listen_port=1,
+    )
 
     def initialize_kvcr(self, actual_config, bindings, backend_configs, guard_config):
         assert backend_configs.local_dram is None
@@ -226,7 +240,7 @@ def test_observable_kvcr_uses_resolved_local_dram_for_source_checksums(monkeypat
     operation = SimpleNamespace(
         ordered_keys=(key,),
         completed_count=1,
-        src_descriptors=(descriptor,),
+        src_descriptors=([descriptor],),
     )
 
     kvcr._core._progress.submit(operation)
@@ -264,15 +278,19 @@ def test_observable_progress_submit_ignores_operations_without_a_prefix(monkeypa
     )
     buffer, descriptor = _memory_descriptor(b"local-kv")
     kvcr = _observable_kvcr(
+        config=KVCRConfig(
+            pool_layouts=[("", descriptor.size)],
+            nixl_agent_name="test-transport",
+            nixl_listen_port=1,
+        ),
         nixl_agent=SimpleNamespace(
             register_memory=lambda *_, **__: object(),
             deregister_memory=lambda registration: True,
         ),
         backend_configs=KVCRBackendConfigs(
-            local_dram=LocalDramInfo(
-                address=descriptor.addr,
-                length=descriptor.size,
-                slot_count=1,
+            local_dram=LocalDramOptions(
+                pools=[("", descriptor.addr, descriptor.size)],
+                backend="UCX",
             ),
         ),
     )
@@ -308,7 +326,7 @@ def test_observable_kvcr_emits_destination_checksum_after_success(monkeypatch):
     )
     kvcr = _observable_kvcr()
 
-    assert kvcr.deliver({key: descriptor}) == 9
+    assert kvcr.deliver({key: [descriptor]}) == 9
     assert list(kvcr.poll_completed()) == [
         (9, {key: OpEntryResult(OpEntryStatus.SUCCESS)})
     ]
@@ -1190,6 +1208,7 @@ def test_observable_kvcr_constructor_delegates_and_emits(monkeypatch, capsys):
     )
     control = SimpleNamespace(endpoint="tcp://127.0.0.1:22480", recv=lambda: [])
     config = KVCRConfig(
+        pool_layouts=[("", 4096)],
         nixl_agent_name="transport-a",
         nixl_listen_port=1,
     )
@@ -1300,42 +1319,35 @@ def test_observable_kvcr_submit_hint_delegates_and_emits(monkeypatch, capsys):
 
     from kvcr import KVCR
 
-    from vllm.v1.kv_offload.base import OffloadKey
-
     calls = []
 
-    def fake_submit_hint(
-        self,
-        block_key_list,
-        src=None,
-        mode="copy",
-        hints=None,
-        request_id=None,
-    ):
-        calls.append((block_key_list, src, mode, hints, request_id))
+    def fake_submit_hint(self, hints, request_id=None):
+        calls.append((hints, request_id))
 
     monkeypatch.setattr(KVCR, "submit_hint", fake_submit_hint)
-    keys = [OffloadKey(b"\x01"), OffloadKey(b"\x02")]
+    hints = {
+        "source_control_endpoint": "tcp://peer",
+        "block_hashes": [1, 2],
+        "mode": "move",
+        "priority": 3,
+    }
 
     observable = _observable_kvcr()
     capsys.readouterr()
     observable.submit_hint(
-        keys,
-        src="tcp://peer",
-        mode="move",
-        hints={"priority": 3},
+        hints,
         request_id="req-1",
     )
 
-    assert calls == [(keys, "tcp://peer", "move", {"priority": 3}, "req-1")]
+    assert calls == [(hints, "req-1")]
     assert parse_probe_records(capsys.readouterr().out) == [
         {
             "operation": "submit_hint",
             "worker": "A",
-            "keys": ["01", "02"],
+            "keys": [],
             "src": "tcp://peer",
             "mode": "move",
-            "hints": {"priority": 3},
+            "hints": hints,
             "request_id": "req-1",
         }
     ]
@@ -1360,7 +1372,7 @@ def test_observable_kvcr_deliver_emits_flat_block_records(monkeypatch, capsys):
     observable = _observable_kvcr()
     capsys.readouterr()
     op_handle = observable.deliver(
-        {OffloadKey(b"\x01\x02"): descriptor},
+        {OffloadKey(b"\x01\x02"): [descriptor]},
         request_id="req-1",
     )
 

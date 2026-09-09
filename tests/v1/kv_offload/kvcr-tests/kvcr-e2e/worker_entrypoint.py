@@ -9,7 +9,7 @@ import hashlib
 import importlib
 import json
 import os
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import msgspec
@@ -110,9 +110,15 @@ def emit(operation: str, **fields: Any) -> None:
     print(PROBE_PREFIX + json.dumps(record, sort_keys=True), flush=True)
 
 
-def descriptor_checksum(descriptor: MemDescriptor) -> str:
-    data = ctypes.string_at(descriptor.addr, descriptor.size)
-    return hashlib.sha256(data).hexdigest()
+def descriptor_checksum(descriptors: Iterable[MemDescriptor]) -> str:
+    checksum = hashlib.sha256()
+    for descriptor in descriptors:
+        checksum.update(ctypes.string_at(descriptor.addr, descriptor.size))
+    return checksum.hexdigest()
+
+
+def descriptors_size(descriptors: Iterable[MemDescriptor]) -> int:
+    return sum(descriptor.size for descriptor in descriptors)
 
 
 class ChecksumPinning:
@@ -141,14 +147,14 @@ class ChecksumPinning:
                         for i, key in enumerate(keys_in_order)
                     }
                     result = (pin_handle, descriptors)
-                for key, descriptor in descriptors.items():
-                    if descriptor is None:
+                for key, block_descriptors in descriptors.items():
+                    if block_descriptors is None:
                         continue
                     emit(
                         "source_checksum",
                         key=key.hex(),
-                        size=descriptor.size,
-                        sha256=descriptor_checksum(descriptor),
+                        size=descriptors_size(block_descriptors),
+                        sha256=descriptor_checksum(block_descriptors),
                     )
             completed.append((request, result))
         return completed
@@ -242,8 +248,10 @@ class ObservableKVCR(KVCR):
         )
         local_dram = self._core._local_dram
         if local_dram is not None:
-            local_start, local_length = local_dram.memory_region
-            local_end = local_start + local_length
+            memory_regions = getattr(local_dram, "memory_regions", None)
+            if memory_regions is None:
+                memory_regions = (local_dram.memory_region,)
+            memory_regions = tuple(memory_regions)
             progress_submit = self._core._progress.submit
 
             def observed_progress_submit(op):
@@ -251,23 +259,32 @@ class ObservableKVCR(KVCR):
                 # (a local copy, say) reach the loop with no such shape.
                 if hasattr(op, "completed_count"):
                     keys = op.ordered_keys[: op.completed_count]
-                    for key, descriptor in zip(keys, op.src_descriptors):
-                        if (
-                            local_start <= descriptor.addr
-                            and descriptor.addr + descriptor.size <= local_end
+                    for key, descriptors in zip(keys, op.src_descriptors):
+                        block_descriptors = (
+                            descriptors
+                            if isinstance(descriptors, list)
+                            else [descriptors]
+                        )
+                        if all(
+                            any(
+                                start <= descriptor.addr
+                                and descriptor.addr + descriptor.size <= start + length
+                                for start, length in memory_regions
+                            )
+                            for descriptor in block_descriptors
                         ):
                             emit(
                                 "source_checksum",
                                 key=key.hex(),
-                                size=descriptor.size,
-                                sha256=descriptor_checksum(descriptor),
+                                size=descriptors_size(block_descriptors),
+                                sha256=descriptor_checksum(block_descriptors),
                                 region="kvcr_g2",
                             )
                 progress_submit(op)
 
             self._core._progress.submit = observed_progress_submit
         self._destination_descriptors: dict[
-            OpHandle, dict[OffloadKey, MemDescriptor]
+            OpHandle, dict[OffloadKey, list[MemDescriptor]]
         ] = {}
         emit(
             "init",
@@ -282,42 +299,23 @@ class ObservableKVCR(KVCR):
 
     def submit_hint(
         self,
-        block_key_list: Collection[OffloadKey],
-        src: str | None = None,
-        mode: str = "copy",
-        hints: object | None = None,
+        hints: Mapping[str, object],
         request_id: str | None = None,
     ) -> None:
-        super().submit_hint(
-            block_key_list,
-            src=src,
-            mode=mode,
-            hints=hints,
-            request_id=request_id,
-        )
+        super().submit_hint(hints=hints, request_id=request_id)
+        normalized_hints = dict(hints)
         emit(
             "submit_hint",
-            keys=[key.hex() for key in block_key_list],
-            src=src,
-            mode=mode,
-            hints=(
-                {
-                    "source": hints.source,
-                    "block_hashes": list(hints.block_hashes),
-                }
-                if isinstance(hints, kvcr_manager._RouterHint)
-                else (
-                    dataclasses.asdict(hints)
-                    if dataclasses.is_dataclass(hints)
-                    else hints
-                )
-            ),
+            keys=[],
+            src=normalized_hints.get("source_control_endpoint"),
+            mode=normalized_hints.get("mode", "copy"),
+            hints=normalized_hints,
             request_id=request_id,
         )
 
     def deliver(
         self,
-        blocks: Mapping[OffloadKey, MemDescriptor],
+        blocks: Mapping[OffloadKey, list[MemDescriptor]],
         request_id: str | None = None,
     ) -> OpHandle:
         op_handle = super().deliver(blocks, request_id=request_id)
@@ -329,9 +327,10 @@ class ObservableKVCR(KVCR):
             blocks=[
                 {
                     "key": bytes(key).hex(),
-                    **dataclasses.asdict(descriptor),
+                    **dataclasses.asdict(descriptors[0]),
+                    "size": descriptors_size(descriptors),
                 }
-                for key, descriptor in blocks.items()
+                for key, descriptors in blocks.items()
             ],
         )
         return op_handle
@@ -341,13 +340,13 @@ class ObservableKVCR(KVCR):
         for handle, entries in completed:
             descriptors = self._destination_descriptors.get(handle, {})
             for key, result in entries.items():
-                descriptor = descriptors.pop(key, None)
-                if result.success and descriptor is not None:
+                block_descriptors = descriptors.pop(key, None)
+                if result.success and block_descriptors is not None:
                     emit(
                         "destination_checksum",
                         key=key.hex(),
-                        size=descriptor.size,
-                        sha256=descriptor_checksum(descriptor),
+                        size=descriptors_size(block_descriptors),
+                        sha256=descriptor_checksum(block_descriptors),
                         op_handle=handle,
                     )
             if not descriptors:

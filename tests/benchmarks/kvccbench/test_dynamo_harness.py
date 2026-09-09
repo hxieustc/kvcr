@@ -1006,6 +1006,9 @@ def test_harness_uses_configured_model_and_g1_limits(
     )
     transfer = json.loads(command[command.index("--kv-transfer-config") + 1])
     tier = transfer["kv_connector_extra_config"]["secondary_tiers"][0]
+    assert tier["type"] == "kvcr"
+    assert tier["control_ports"] == [harness.control_ports[0]]
+    assert "control_port" not in tier
     assert tier["opportunistic_query"] is False
     assert tier["operation_timeout_ms"] == 30000
     assert "early_remote_pin" not in tier
@@ -1169,20 +1172,20 @@ def test_worker_entrypoint_preserves_reference_fork_bridge_names() -> None:
     assert WORKER_ENTRYPOINT.with_name("sitecustomize.py").is_file()
 
 
-def test_worker_entrypoint_imports_current_kvcc_contracts() -> None:
+def test_worker_entrypoint_imports_current_kvcr_contracts() -> None:
     tree = ast.parse(CANONICAL_WORKER_ENTRYPOINT.read_text())
     imported_modules = {
         node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
     }
 
-    assert "kvcc.config" in imported_modules
-    assert "kvcc.types" in imported_modules
-    assert "kvcc.peer_control_channel" in imported_modules
-    assert "vllm.v1.kv_offload.tiering.kvcc.kvcc_types" not in imported_modules
+    assert "kvcr.config" in imported_modules
+    assert "kvcr.types" in imported_modules
+    assert "kvcr.control_channels" in imported_modules
+    assert "vllm.v1.kv_offload.tiering.kvcc" not in imported_modules
     assert "vllm.v1.kv_offload.tiering.pinning" not in imported_modules
 
 
-def test_observable_kvcc_forwards_current_callbacks_and_observes_immediate_pin(
+def test_observable_kvcr_forwards_current_callbacks_and_observes_immediate_pin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.syspath_prepend(str(WORKER_ENTRYPOINT.parent))
@@ -1190,12 +1193,15 @@ def test_observable_kvcc_forwards_current_callbacks_and_observes_immediate_pin(
     monkeypatch.setenv("KVCCBENCH_CHECKSUM", "full")
     captured: dict[str, object] = {}
 
-    def capture_base_init(self, config, bindings, router_configs) -> None:
+    def capture_base_init(
+        self, config, bindings, backend_configs, guard_config=None
+    ) -> None:
         captured["config"] = config
         captured["bindings"] = bindings
-        captured["router_configs"] = router_configs
+        captured["backend_configs"] = backend_configs
+        captured["guard_config"] = guard_config
 
-    monkeypatch.setattr(worker_entrypoint.KVCC, "__init__", capture_base_init)
+    monkeypatch.setattr(worker_entrypoint.KVCR, "__init__", capture_base_init)
     emitted: list[tuple[str, dict[str, object]]] = []
     monkeypatch.setattr(
         worker_entrypoint,
@@ -1208,7 +1214,9 @@ def test_observable_kvcc_forwards_current_callbacks_and_observes_immediate_pin(
         lambda descriptor: "source-digest",
     )
     key = worker_entrypoint.BlockKey(b"source-key")
-    descriptor = SimpleNamespace(size=4096)
+    primary_descriptor = SimpleNamespace(size=4096)
+    scale_descriptor = SimpleNamespace(size=2048)
+    descriptors = [primary_descriptor, scale_descriptor]
 
     def unpin(pin_handle):
         return pin_handle == "pin-1"
@@ -1218,25 +1226,29 @@ def test_observable_kvcc_forwards_current_callbacks_and_observes_immediate_pin(
 
     stats_factory = lambda: None
     pin_request_id = worker_entrypoint.PinRequestId(1)
-    bindings = worker_entrypoint.KVCCBindings(
+    bindings = worker_entrypoint.KVCRBindings(
         request_pin=lambda keys: pin_request_id,
-        poll_pin_results=lambda: [(pin_request_id, ("pin-1", {key: descriptor}))],
+        poll_pin_results=lambda: [(pin_request_id, ("pin-1", {key: descriptors}))],
         release_pin=unpin,
         cancel_pin_request=cancel_pending,
         stats_factory=stats_factory,
     )
-    config = worker_entrypoint.KVCCConfig(nixl_agent_name="worker-a")
-    router_configs = worker_entrypoint.KVCCBackendConfigs()
+    config = worker_entrypoint.KVCRConfig(
+        pool_layouts=[("primary", 4096), ("scale", 2048)],
+        nixl_agent_name="worker-a",
+    )
+    backend_configs = worker_entrypoint.KVCRBackendConfigs()
 
-    worker_entrypoint.ObservableKVCC(
+    worker_entrypoint.ObservableKVCR(
         config,
         bindings,
-        router_configs,
+        backend_configs,
     )
 
     observed_bindings = cast(Any, captured["bindings"])
     assert captured["config"] is config
-    assert captured["router_configs"] is router_configs
+    assert captured["backend_configs"] is backend_configs
+    assert captured["guard_config"] is None
     assert observed_bindings is not bindings
     assert observed_bindings.request_pin is bindings.request_pin
     assert observed_bindings.release_pin is unpin
@@ -1244,26 +1256,26 @@ def test_observable_kvcc_forwards_current_callbacks_and_observes_immediate_pin(
     assert observed_bindings.stats_factory is stats_factory
 
     assert observed_bindings.poll_pin_results() == [
-        (pin_request_id, ("pin-1", {key: descriptor}))
+        (pin_request_id, ("pin-1", {key: descriptors}))
     ]
     assert emitted[-1] == (
         "source_checksum",
         {
             "key": key.hex(),
-            "size": 4096,
+            "size": 6144,
             "sha256": "source-digest",
         },
     )
 
 
-def test_observable_kvcc_observes_deferred_pin_before_forwarding(
+def test_observable_kvcr_observes_deferred_pin_before_forwarding(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.syspath_prepend(str(WORKER_ENTRYPOINT.parent))
     worker_entrypoint = importlib.import_module("worker_entrypoint")
     monkeypatch.setenv("KVCCBENCH_CHECKSUM", "full")
     monkeypatch.setattr(
-        worker_entrypoint.KVCC,
+        worker_entrypoint.KVCR,
         "__init__",
         lambda *args, **kwargs: None,
     )
@@ -1282,22 +1294,26 @@ def test_observable_kvcc_observes_deferred_pin_before_forwarding(
     key = worker_entrypoint.BlockKey(b"deferred-key")
     missing_key = worker_entrypoint.BlockKey(b"missing-key")
     descriptor = SimpleNamespace(size=2048)
-    result = "pin-7", {key: descriptor, missing_key: None}
-    bindings = worker_entrypoint.KVCCBindings(
+    result = "pin-7", {key: [descriptor], missing_key: None}
+    bindings = worker_entrypoint.KVCRBindings(
         request_pin=lambda keys: pin_request_id,
         poll_pin_results=lambda: [(pin_request_id, result)],
         release_pin=lambda pin_handle: True,
     )
     captured: dict[str, object] = {}
 
-    def capture_base_init(self, config, bindings, router_configs) -> None:
+    def capture_base_init(
+        self, config, bindings, backend_configs, guard_config=None
+    ) -> None:
         captured["bindings"] = bindings
 
-    monkeypatch.setattr(worker_entrypoint.KVCC, "__init__", capture_base_init)
-    worker_entrypoint.ObservableKVCC(
-        worker_entrypoint.KVCCConfig(nixl_agent_name="worker-a"),
+    monkeypatch.setattr(worker_entrypoint.KVCR, "__init__", capture_base_init)
+    worker_entrypoint.ObservableKVCR(
+        worker_entrypoint.KVCRConfig(
+            pool_layouts=[("", 2048)], nixl_agent_name="worker-a"
+        ),
         bindings,
-        worker_entrypoint.KVCCBackendConfigs(),
+        worker_entrypoint.KVCRBackendConfigs(),
     )
 
     observed_bindings = cast(Any, captured["bindings"])
@@ -1313,19 +1329,19 @@ def test_observable_kvcc_observes_deferred_pin_before_forwarding(
     )
 
 
-def test_observable_kvcc_skips_source_and_destination_checksums_when_disabled(
+def test_observable_kvcr_skips_source_and_destination_checksums_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.syspath_prepend(str(WORKER_ENTRYPOINT.parent))
     worker_entrypoint = importlib.import_module("worker_entrypoint")
     monkeypatch.setenv("KVCCBENCH_CHECKSUM", "off")
     monkeypatch.setattr(
-        worker_entrypoint.KVCC,
+        worker_entrypoint.KVCR,
         "__init__",
         lambda *args, **kwargs: None,
     )
     monkeypatch.setattr(
-        worker_entrypoint.KVCC,
+        worker_entrypoint.KVCR,
         "poll_completed",
         lambda self: [("op-1", {worker_entrypoint.BlockKey(b"key-a"): True})],
     )
@@ -1343,19 +1359,21 @@ def test_observable_kvcc_skips_source_and_destination_checksums_when_disabled(
     key = worker_entrypoint.BlockKey(b"key-a")
     descriptor = SimpleNamespace(size=4096)
     pin_request_id = worker_entrypoint.PinRequestId(1)
-    bindings = worker_entrypoint.KVCCBindings(
+    bindings = worker_entrypoint.KVCRBindings(
         request_pin=lambda keys: pin_request_id,
-        poll_pin_results=lambda: [(pin_request_id, ("pin-1", {key: descriptor}))],
+        poll_pin_results=lambda: [(pin_request_id, ("pin-1", {key: [descriptor]}))],
         release_pin=lambda pin_handle: True,
     )
-    observed = worker_entrypoint.ObservableKVCC(
-        worker_entrypoint.KVCCConfig(nixl_agent_name="worker-a"),
+    observed = worker_entrypoint.ObservableKVCR(
+        worker_entrypoint.KVCRConfig(
+            pool_layouts=[("", 4096)], nixl_agent_name="worker-a"
+        ),
         bindings,
-        worker_entrypoint.KVCCBackendConfigs(),
+        worker_entrypoint.KVCRBackendConfigs(),
     )
 
     observed._checksum_pinning.poll_pin_results()
-    observed._destination_descriptors = {"op-1": {key: descriptor}}
+    observed._destination_descriptors = {"op-1": {key: [descriptor]}}
     assert list(observed.poll_completed()) == [("op-1", {key: True})]
 
     assert "source_checksum" not in {operation for operation, _ in emitted}
@@ -1363,7 +1381,7 @@ def test_observable_kvcc_skips_source_and_destination_checksums_when_disabled(
     assert "poll_completed" in {operation for operation, _ in emitted}
 
 
-def test_observable_kvcc_samples_checksums_by_key(
+def test_observable_kvcr_samples_checksums_by_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.syspath_prepend(str(WORKER_ENTRYPOINT.parent))
@@ -1371,7 +1389,7 @@ def test_observable_kvcc_samples_checksums_by_key(
     monkeypatch.setenv("KVCCBENCH_CHECKSUM", "sample")
     monkeypatch.setenv("KVCCBENCH_CHECKSUM_SAMPLE_BLOCKS", "1")
     monkeypatch.setattr(
-        worker_entrypoint.KVCC,
+        worker_entrypoint.KVCR,
         "__init__",
         lambda *args, **kwargs: None,
     )
@@ -1384,28 +1402,30 @@ def test_observable_kvcc_samples_checksums_by_key(
     monkeypatch.setattr(
         worker_entrypoint,
         "descriptor_checksum",
-        lambda descriptor: descriptor.digest,
+        lambda descriptors: descriptors[0].digest,
     )
     low_key = worker_entrypoint.BlockKey(b"key-a")
     high_key = worker_entrypoint.BlockKey(b"key-b")
     low_descriptor = SimpleNamespace(size=1024, digest="low")
     high_descriptor = SimpleNamespace(size=1024, digest="high")
     pin_request_id = worker_entrypoint.PinRequestId(2)
-    bindings = worker_entrypoint.KVCCBindings(
+    bindings = worker_entrypoint.KVCRBindings(
         request_pin=lambda keys: pin_request_id,
         poll_pin_results=lambda: [
             (
                 pin_request_id,
-                ("pin-2", {high_key: high_descriptor, low_key: low_descriptor}),
+                ("pin-2", {high_key: [high_descriptor], low_key: [low_descriptor]}),
             )
         ],
         release_pin=lambda pin_handle: True,
     )
 
-    observed = worker_entrypoint.ObservableKVCC(
-        worker_entrypoint.KVCCConfig(nixl_agent_name="worker-a"),
+    observed = worker_entrypoint.ObservableKVCR(
+        worker_entrypoint.KVCRConfig(
+            pool_layouts=[("", 1024)], nixl_agent_name="worker-a"
+        ),
         bindings,
-        worker_entrypoint.KVCCBackendConfigs(),
+        worker_entrypoint.KVCRBackendConfigs(),
     )
     observed._checksum_pinning.poll_pin_results()
 

@@ -10,17 +10,18 @@ import importlib
 import json
 import os
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import msgspec
-from kvcc import KVCC, KVCCBindings
-from kvcc.config import (
-    KVCCBackendConfigs,
-    KVCCConfig,
+from kvcr import KVCR, KVCRBindings
+from kvcr.config import (
+    KVCRBackendConfigs,
+    KVCRConfig,
+    KVCRGuardConfig,
 )
-from kvcc.peer_control_channel import ZmqPeerControlChannel
-from kvcc.types import (
+from kvcr.control_channels import ZmqPeerControlChannel
+from kvcr.types import (
     BlockKey,
     MemDescriptor,
     OpHandle,
@@ -37,12 +38,12 @@ from benchmarks.kvccbench.kvccbench.worker.helpers import (
 from vllm.distributed.kv_transfer.kv_connector.v1.offloading.events import (
     OffloadingEventsTracker,
 )
-from vllm.v1.kv_offload.tiering.kvcc import manager as kvcc_manager
+from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
 
 def install_benchmark_probes() -> None:
-    kvcc_manager.KVCC = ObservableKVCC
-    kvcc_manager.ZmqPeerControlChannel = ObservableControlChannel
+    kvcr_manager.KVCR = ObservableKVCR
+    kvcr_manager.ZmqPeerControlChannel = ObservableControlChannel
 
 
 def install_kvcc_test_metadata_bridge() -> Callable[..., None]:
@@ -146,9 +147,15 @@ def emit(operation: str, **fields: Any) -> None:
     print(PROBE_PREFIX + json.dumps(record, sort_keys=True), flush=True)
 
 
-def descriptor_checksum(descriptor: MemDescriptor) -> str:
-    data = ctypes.string_at(descriptor.addr, descriptor.size)
-    return hashlib.sha256(data).hexdigest()
+def descriptor_checksum(descriptors: Iterable[MemDescriptor]) -> str:
+    checksum = hashlib.sha256()
+    for descriptor in descriptors:
+        checksum.update(ctypes.string_at(descriptor.addr, descriptor.size))
+    return checksum.hexdigest()
+
+
+def descriptors_size(descriptors: Iterable[MemDescriptor]) -> int:
+    return sum(descriptor.size for descriptor in descriptors)
 
 
 def checksum_mode() -> str:
@@ -172,7 +179,7 @@ def checksum_sample_blocks() -> int:
 
 
 def checksum_keys(
-    descriptors: Mapping[BlockKey, MemDescriptor | None],
+    descriptors: Mapping[BlockKey, list[MemDescriptor] | None],
 ) -> set[BlockKey]:
     mode = checksum_mode()
     if mode == "off":
@@ -204,14 +211,14 @@ class ChecksumPinning:
             return result
         pin_handle, descriptors = result
         sampled_keys = checksum_keys(descriptors)
-        for key, descriptor in descriptors.items():
-            if descriptor is None or key not in sampled_keys:
+        for key, block_descriptors in descriptors.items():
+            if block_descriptors is None or key not in sampled_keys:
                 continue
             emit(
                 "source_checksum",
                 key=key.hex(),
-                size=descriptor.size,
-                sha256=descriptor_checksum(descriptor),
+                size=descriptors_size(block_descriptors),
+                sha256=descriptor_checksum(block_descriptors),
             )
         return pin_handle, descriptors
 
@@ -284,21 +291,22 @@ class ObservableControlChannel(ZmqPeerControlChannel):
         return messages
 
 
-class ObservableKVCC(KVCC):
+class ObservableKVCR(KVCR):
     def __init__(
         self,
-        config: KVCCConfig,
-        bindings: KVCCBindings,
-        router_configs: KVCCBackendConfigs,
+        config: KVCRConfig,
+        bindings: KVCRBindings,
+        backend_configs: KVCRBackendConfigs,
+        guard_config: KVCRGuardConfig | None = None,
     ) -> None:
         self._checksum_pinning = ChecksumPinning(bindings.poll_pin_results)
         observed_bindings = dataclasses.replace(
             bindings,
             poll_pin_results=self._checksum_pinning.poll_pin_results,
         )
-        super().__init__(config, observed_bindings, router_configs)
+        super().__init__(config, observed_bindings, backend_configs, guard_config)
         self._destination_descriptors: dict[
-            OpHandle, dict[BlockKey, MemDescriptor]
+            OpHandle, dict[BlockKey, list[MemDescriptor]]
         ] = {}
         emit(
             "init",
@@ -312,42 +320,23 @@ class ObservableKVCC(KVCC):
 
     def submit_hint(
         self,
-        block_key_list: Collection[BlockKey],
-        src: str | None = None,
-        mode: str = "copy",
-        hints: object | None = None,
+        hints: Mapping[str, object],
         request_id: str | None = None,
     ) -> None:
-        super().submit_hint(
-            block_key_list,
-            src=src,
-            mode=mode,
-            hints=hints,
-            request_id=request_id,
-        )
+        super().submit_hint(hints=hints, request_id=request_id)
+        normalized_hints = dict(hints)
         emit(
             "prefetch",
-            keys=[key.hex() for key in block_key_list],
-            src=src,
-            mode=mode,
-            hints=(
-                {
-                    "source": hints.source,
-                    "block_hashes": list(hints.block_hashes),
-                }
-                if isinstance(hints, kvcc_manager._RouterHint)
-                else (
-                    dataclasses.asdict(hints)
-                    if dataclasses.is_dataclass(hints)
-                    else hints
-                )
-            ),
+            keys=[],
+            src=normalized_hints.get("source_control_endpoint"),
+            mode=normalized_hints.get("mode", "copy"),
+            hints=normalized_hints,
             request_id=request_id,
         )
 
     def deliver(
         self,
-        blocks: Mapping[BlockKey, MemDescriptor],
+        blocks: Mapping[BlockKey, list[MemDescriptor]],
         request_id: str | None = None,
     ) -> OpHandle:
         op_handle = super().deliver(blocks, request_id=request_id)
@@ -359,9 +348,10 @@ class ObservableKVCC(KVCC):
             blocks=[
                 {
                     "key": bytes(key).hex(),
-                    **dataclasses.asdict(descriptor),
+                    **dataclasses.asdict(descriptors[0]),
+                    "size": descriptors_size(descriptors),
                 }
-                for key, descriptor in blocks.items()
+                for key, descriptors in blocks.items()
             ],
         )
         return op_handle
@@ -372,16 +362,20 @@ class ObservableKVCC(KVCC):
             descriptors = self._destination_descriptors.get(handle, {})
             sampled_keys = checksum_keys(descriptors)
             for key, success in entries.items():
-                descriptor = descriptors.pop(key, None)
+                block_descriptors = descriptors.pop(key, None)
                 entry_success = (
                     success.success if hasattr(success, "success") else bool(success)
                 )
-                if entry_success and descriptor is not None and key in sampled_keys:
+                if (
+                    entry_success
+                    and block_descriptors is not None
+                    and key in sampled_keys
+                ):
                     emit(
                         "destination_checksum",
                         key=key.hex(),
-                        size=descriptor.size,
-                        sha256=descriptor_checksum(descriptor),
+                        size=descriptors_size(block_descriptors),
+                        sha256=descriptor_checksum(block_descriptors),
                         op_handle=handle,
                     )
             if not descriptors:

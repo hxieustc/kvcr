@@ -11,7 +11,7 @@ def test_worker_package_owns_entrypoint_and_logging_helpers() -> None:
     from benchmarks.kvccbench.kvccbench.worker import entrypoint, logging
 
     assert entrypoint.install_benchmark_probes.__module__.endswith(".worker.entrypoint")
-    assert entrypoint.ObservableKVCC.__module__.endswith(".worker.entrypoint")
+    assert entrypoint.ObservableKVCR.__module__.endswith(".worker.entrypoint")
     assert entrypoint.ObservableControlChannel.__module__.endswith(".worker.entrypoint")
     assert logging.WorkerLogCapture.__module__.endswith(".worker.logging")
     assert logging.start_logged_process.__module__.endswith(".worker.logging")
