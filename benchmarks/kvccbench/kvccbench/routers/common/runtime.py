@@ -8,8 +8,9 @@ from pathlib import Path
 
 def validate_runtime_checkout(path: str | Path) -> Path:
     checkout = Path(path).resolve()
-    if not (checkout / "vllm" / "__init__.py").is_file():
-        raise ValueError(f"vLLM checkout does not exist: {checkout}")
+    # Workers run from this KVCR checkout against the installed vLLM package.
+    if not (checkout / "benchmarks" / "kvccbench" / "kvccbench").is_dir():
+        raise ValueError(f"KVCR bench checkout does not exist: {checkout}")
     return checkout
 
 

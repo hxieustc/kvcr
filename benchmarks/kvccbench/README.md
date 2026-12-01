@@ -196,7 +196,7 @@ Primary run selectors:
 | --- | --- | --- | --- |
 | Router | `--router {mockrouter,dynamo}` | `KVCCBENCH_ROUTER` | `run.router` |
 | Output directory | `--output-dir PATH` | `KVCCBENCH_OUTPUT_DIR` | `run.output_dir` |
-| vLLM checkout | `--vllm-dir PATH` | `KVCCBENCH_VLLM_DIR` | `run.vllm_dir` |
+| KVCR bench checkout (worker cwd) | `--vllm-dir PATH` | `KVCCBENCH_VLLM_DIR` | `run.vllm_dir` |
 | Worker count | `--num-workers N` | `KVCCBENCH_NUM_WORKERS` | `workers` |
 | Worker GPUs | `--worker-gpus LIST` | `KVCCBENCH_WORKER_GPUS` | `workers[].gpus` |
 | ISL / OSL | `--isl N`, `--osl N` | `KVCCBENCH_ISL`, `KVCCBENCH_OSL` | `workload.isl`, `workload.osl` |
