@@ -20,14 +20,15 @@ from kvcr.config import (
     KVCRConfig,
     KVCRGuardConfig,
 )
-from kvcr.control_channels import ZmqPeerControlChannel
+from kvcr.runtime.control_channels import ZmqPeerControlChannel
 from kvcr.types import (
     BlockKey,
-    MemDescriptor,
+    MemoryRef,
     OpHandle,
     OpResult,
     PinRequestId,
     PinResult,
+    RegionDescriptor,
 )
 
 from benchmarks.kvccbench.kvccbench.worker.helpers import (
@@ -92,6 +93,8 @@ def install_kvcc_test_fork_bridge(async_llm_cls: type) -> classmethod:
 
 
 def _kv_fetch_payload(hint: object) -> dict[str, object] | None:
+    if isinstance(hint, msgspec.Struct):
+        hint = msgspec.to_builtins(hint)
     if not isinstance(hint, Mapping):
         return None
     actions = hint.get("actions")
@@ -155,15 +158,29 @@ def emit(operation: str, **fields: Any) -> None:
     print(PROBE_PREFIX + json.dumps(record, sort_keys=True), flush=True)
 
 
-def descriptor_checksum(descriptors: Iterable[MemDescriptor]) -> str:
+_FRAMEWORK_REGIONS: list[RegionDescriptor] = []
+
+
+def resolve_memory_ref(ref: MemoryRef) -> tuple[int, int]:
+    """Return (address, size) of a MemoryRef in the framework registrations."""
+    region = next((r for r in _FRAMEWORK_REGIONS if r.label == ref.label), None)
+    if region is None and len(_FRAMEWORK_REGIONS) == 1:
+        region = _FRAMEWORK_REGIONS[0]
+    if region is None or not 0 <= ref.element_index < region.count:
+        raise RuntimeError(f"cannot resolve KVCR memory reference {ref!r}")
+    return region.addr + ref.element_index * (region.stride or region.size), region.size
+
+
+def descriptor_checksum(descriptors: Iterable[MemoryRef]) -> str:
     checksum = hashlib.sha256()
     for descriptor in descriptors:
-        checksum.update(ctypes.string_at(descriptor.addr, descriptor.size))
+        addr, size = resolve_memory_ref(descriptor)
+        checksum.update(ctypes.string_at(addr, size))
     return checksum.hexdigest()
 
 
-def descriptors_size(descriptors: Iterable[MemDescriptor]) -> int:
-    return sum(descriptor.size for descriptor in descriptors)
+def descriptors_size(descriptors: Iterable[MemoryRef]) -> int:
+    return sum(resolve_memory_ref(descriptor)[1] for descriptor in descriptors)
 
 
 def checksum_mode() -> str:
@@ -187,7 +204,7 @@ def checksum_sample_blocks() -> int:
 
 
 def checksum_keys(
-    descriptors: Mapping[BlockKey, list[MemDescriptor] | None],
+    descriptors: Mapping[BlockKey, list[MemoryRef] | None],
 ) -> set[BlockKey]:
     mode = checksum_mode()
     if mode == "off":
@@ -308,13 +325,14 @@ class ObservableKVCR(KVCR):
         guard_config: KVCRGuardConfig | None = None,
     ) -> None:
         self._checksum_pinning = ChecksumPinning(bindings.poll_pin_results)
-        observed_bindings = dataclasses.replace(
+        observed_bindings = msgspec.structs.replace(
             bindings,
             poll_pin_results=self._checksum_pinning.poll_pin_results,
         )
+        _FRAMEWORK_REGIONS[:] = backend_configs.framework_regions
         super().__init__(config, observed_bindings, backend_configs, guard_config)
         self._destination_descriptors: dict[
-            OpHandle, dict[BlockKey, list[MemDescriptor]]
+            OpHandle, dict[BlockKey, list[MemoryRef]]
         ] = {}
         emit(
             "init",
@@ -328,7 +346,7 @@ class ObservableKVCR(KVCR):
 
     def submit_hint(
         self,
-        hints: Mapping[str, object],
+        hints: msgspec.Struct,
         request_id: str | None = None,
     ) -> None:
         super().submit_hint(hints=hints, request_id=request_id)
@@ -344,7 +362,7 @@ class ObservableKVCR(KVCR):
 
     def deliver(
         self,
-        blocks: Mapping[BlockKey, list[MemDescriptor]],
+        blocks: Mapping[BlockKey, list[MemoryRef]],
         request_id: str | None = None,
     ) -> OpHandle:
         op_handle = super().deliver(blocks, request_id=request_id)
@@ -356,7 +374,7 @@ class ObservableKVCR(KVCR):
             blocks=[
                 {
                     "key": bytes(key).hex(),
-                    **dataclasses.asdict(descriptors[0]),
+                    "addr": resolve_memory_ref(descriptors[0])[0],
                     "size": descriptors_size(descriptors),
                 }
                 for key, descriptors in blocks.items()

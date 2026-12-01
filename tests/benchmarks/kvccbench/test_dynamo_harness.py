@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import ast
+import ctypes
+import hashlib
 import asyncio
 import importlib
 import json
@@ -980,7 +982,7 @@ def test_close_all_attempts_every_resource_and_reports_context() -> None:
 
 
 def test_runtime_checkout_must_exist(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="vLLM checkout"):
+    with pytest.raises(ValueError, match="KVCR bench checkout"):
         validate_runtime_checkout(tmp_path / "missing")
 
 
@@ -990,8 +992,7 @@ def test_harness_uses_configured_model_and_g1_limits(
     num_gpu_blocks: int,
 ) -> None:
     checkout = tmp_path / "runtime"
-    (checkout / "vllm").mkdir(parents=True)
-    (checkout / "vllm" / "__init__.py").write_text("")
+    (checkout / "benchmarks" / "kvccbench" / "kvccbench").mkdir(parents=True)
     config = resolve_config(
         cli={"vllm_dir": str(checkout), "isl": 272, "osl": 8},
         environ={},
@@ -1194,7 +1195,7 @@ def test_worker_entrypoint_imports_current_kvcr_contracts() -> None:
 
     assert "kvcr.config" in imported_modules
     assert "kvcr.types" in imported_modules
-    assert "kvcr.control_channels" in imported_modules
+    assert "kvcr.runtime.control_channels" in imported_modules
     assert "vllm.v1.kv_offload.tiering.kvcc" not in imported_modules
     assert "vllm.v1.kv_offload.tiering.pinning" not in imported_modules
 
@@ -1226,6 +1227,11 @@ def test_observable_kvcr_forwards_current_callbacks_and_observes_immediate_pin(
         worker_entrypoint,
         "descriptor_checksum",
         lambda descriptor: "source-digest",
+    )
+    monkeypatch.setattr(
+        worker_entrypoint,
+        "descriptors_size",
+        lambda descriptors: sum(descriptor.size for descriptor in descriptors),
     )
     key = worker_entrypoint.BlockKey(b"source-key")
     primary_descriptor = SimpleNamespace(size=4096)
@@ -1304,6 +1310,11 @@ def test_observable_kvcr_observes_deferred_pin_before_forwarding(
         "descriptor_checksum",
         lambda descriptor: "deferred-digest",
     )
+    monkeypatch.setattr(
+        worker_entrypoint,
+        "descriptors_size",
+        lambda descriptors: sum(descriptor.size for descriptor in descriptors),
+    )
     pin_request_id = worker_entrypoint.PinRequestId(7)
     key = worker_entrypoint.BlockKey(b"deferred-key")
     missing_key = worker_entrypoint.BlockKey(b"missing-key")
@@ -1343,6 +1354,32 @@ def test_observable_kvcr_observes_deferred_pin_before_forwarding(
     )
 
 
+def test_memory_refs_resolve_against_framework_regions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(WORKER_ENTRYPOINT.parent))
+    worker_entrypoint = importlib.import_module("worker_entrypoint")
+    buffer = ctypes.create_string_buffer(b"abcdefgh")
+    base = ctypes.addressof(buffer)
+    monkeypatch.setattr(
+        worker_entrypoint,
+        "_FRAMEWORK_REGIONS",
+        [worker_entrypoint.RegionDescriptor(addr=base, size=4, count=2)],
+    )
+    ref = worker_entrypoint.MemoryRef(end_point_name="worker-a", element_index=1)
+
+    assert worker_entrypoint.resolve_memory_ref(ref) == (base + 4, 4)
+    assert worker_entrypoint.descriptors_size([ref]) == 4
+    assert (
+        worker_entrypoint.descriptor_checksum([ref])
+        == hashlib.sha256(b"efgh").hexdigest()
+    )
+    with pytest.raises(RuntimeError, match="cannot resolve"):
+        worker_entrypoint.resolve_memory_ref(
+            worker_entrypoint.MemoryRef(end_point_name="worker-a", element_index=2)
+        )
+
+
 def test_observable_kvcr_skips_source_and_destination_checksums_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1369,6 +1406,11 @@ def test_observable_kvcr_skips_source_and_destination_checksums_when_disabled(
         worker_entrypoint,
         "descriptor_checksum",
         lambda descriptor: "digest",
+    )
+    monkeypatch.setattr(
+        worker_entrypoint,
+        "descriptors_size",
+        lambda descriptors: sum(descriptor.size for descriptor in descriptors),
     )
     key = worker_entrypoint.BlockKey(b"key-a")
     descriptor = SimpleNamespace(size=4096)
@@ -1417,6 +1459,11 @@ def test_observable_kvcr_samples_checksums_by_key(
         worker_entrypoint,
         "descriptor_checksum",
         lambda descriptors: descriptors[0].digest,
+    )
+    monkeypatch.setattr(
+        worker_entrypoint,
+        "descriptors_size",
+        lambda descriptors: sum(descriptor.size for descriptor in descriptors),
     )
     low_key = worker_entrypoint.BlockKey(b"key-a")
     high_key = worker_entrypoint.BlockKey(b"key-b")
