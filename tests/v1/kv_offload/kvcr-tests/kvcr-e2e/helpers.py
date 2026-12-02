@@ -701,7 +701,14 @@ def make_worker_cmd(config: HarnessConfig, worker_index: int) -> list[str]:
         "policy": config.kvcr_policy,
     }
     if config.g3_paths:
-        kvcr_tier["g3"] = {"paths": list(config.g3_paths)}
+        # G3 spills from KVCR's own G2, which needs local DRAM slots.
+        kvcr_tier["secondary_g2_slots"] = 512
+        kvcr_tier["g3"] = {
+            # Each worker owns (and locks) its own G3 files.
+            "paths": [f"{path}.worker{worker_index}" for path in config.g3_paths],
+            # G3Options requires an explicit per-file budget.
+            "capacity_bytes_per_file": 1 << 30,
+        }
     if config.kvcr_service_socket:
         kvcr_tier["kvcr_service_socket_path"] = config.kvcr_service_socket
         kvcr_tier["compatibility_digest"] = config.model

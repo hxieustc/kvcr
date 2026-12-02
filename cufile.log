@@ -1,0 +1,6 @@
+ 02-12-2026 06:13:12:218 [pid=2961602 tid=2961728] NOTICE  cufio-drv:851 running in compatible mode
+ 02-12-2026 06:13:13:198 [pid=2961602 tid=2961728] ERROR  cufio-fs:79 mount option not found in mount table data device: /dev/nvme0n1p2
+ 02-12-2026 19:35:38:840 [pid=3581803 tid=3581964] NOTICE  cufio-drv:851 running in compatible mode
+ 02-12-2026 19:35:39:833 [pid=3581803 tid=3581964] ERROR  cufio-fs:79 mount option not found in mount table data device: /dev/nvme0n1p2
+ 02-12-2026 19:36:00:440 [pid=3582783 tid=3582924] NOTICE  cufio-drv:851 running in compatible mode
+ 02-12-2026 19:36:01:558 [pid=3582783 tid=3582924] ERROR  cufio-fs:79 mount option not found in mount table data device: /dev/nvme0n1p2
