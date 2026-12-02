@@ -40,7 +40,7 @@
     "name": "localhost",
     "platform": "Linux-6.8.0-111-generic-x86_64-with-glibc2.39"
   },
-  "kvcc_env": {},
+  "kvcr_env": {},
   "model": {
     "block_size": 32,
     "dtype": "bfloat16",
@@ -51,7 +51,7 @@
   },
   "nixl_env": {},
   "python": {
-    "executable": "/images/nixl/kvcc/.venv/bin/python",
+    "executable": "/images/nixl/kvcr/.venv/bin/python",
     "version": "3.12.12 (main, Dec 17 2025, 21:10:06) [Clang 21.1.4 ]"
   },
   "resolved_block_sizes": {
@@ -59,7 +59,7 @@
   },
   "run_id": "qwen3-4b-n384-half_g2_remote-20260812-075630-76fa6178a1354ab8b5074e337ea163c1",
   "vllm_git": {
-    "branch": "harryx/kvccbench-test-qwen3-4b",
+    "branch": "harryx/kvcrbench-test-qwen3-4b",
     "sha": "b74626b43b83a10a4501fbf7dc0a810788b55dfe"
   },
   "worker_assignments": [

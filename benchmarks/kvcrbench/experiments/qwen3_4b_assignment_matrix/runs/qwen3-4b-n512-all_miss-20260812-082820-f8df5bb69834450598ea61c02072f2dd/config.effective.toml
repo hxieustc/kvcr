@@ -1,10 +1,10 @@
 [run]
 name = "qwen3-4b-n512-all_miss"
-output_dir = "/tmp/kvccbench-qwen3-expanded-matrix-20260812-1100-check-40-55/runs"
+output_dir = "/tmp/kvcrbench-qwen3-expanded-matrix-20260812-1100-check-40-55/runs"
 mode = "local"
 router = "mockrouter"
 seed = 0
-vllm_dir = "/images/nixl/kvcc/worktrees/vllm-kvcc-bench-experiment-design"
+vllm_dir = "/images/nixl/kvcr/worktrees/vllm-kvcr-bench-experiment-design"
 
 [model]
 name = "/images/models/Qwen/Qwen3-4B"
@@ -19,7 +19,7 @@ cpu_bytes_to_use = 8589934592
 enable_external_pinning = true
 enable_prefix_caching = true
 
-[kvcc]
+[kvcr]
 control_host = "0.0.0.0"
 control_advertise_host = "127.0.0.1"
 control_port_base = 24280
