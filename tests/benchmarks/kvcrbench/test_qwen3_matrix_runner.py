@@ -10,7 +10,7 @@ from pathlib import Path
 def _load_runner_module():
     path = (
         Path(__file__).parents[3]
-        / "benchmarks/kvccbench/experiments/qwen3_4b_assignment_matrix/run_matrix.py"
+        / "benchmarks/kvcrbench/experiments/qwen3_4b_assignment_matrix/run_matrix.py"
     )
     spec = importlib.util.spec_from_file_location("qwen3_matrix_runner", path)
     assert spec is not None
