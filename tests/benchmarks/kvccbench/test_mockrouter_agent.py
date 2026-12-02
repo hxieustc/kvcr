@@ -72,9 +72,11 @@ def test_mockrouter_agent_tests_use_native_top_level_imports() -> None:
 class FakeEngine:
     def __init__(self) -> None:
         self.calls: list[tuple[Any, Any, str]] = []
+        self.kv_hints: list[Any] = []
 
-    async def generate(self, prompt, sampling_params, request_id):
+    async def generate(self, prompt, sampling_params, request_id, kv_hints=None):
         self.calls.append((prompt, sampling_params, request_id))
+        self.kv_hints.append(kv_hints)
         yield SimpleNamespace(
             finished=False,
             prompt_token_ids=[1, 2],
@@ -113,7 +115,23 @@ def _generate_request() -> dict[str, object]:
         "temperature": 0.0,
         "ignore_eos": True,
         "seed": 4,
-        "kv_transfer_params": {"kv_hint": {"protocol_version": "0.1"}},
+        "kv_transfer_params": {
+            "kv_hint": {
+                "protocol_version": "0.1",
+                "message_id": "request-0",
+                "actions": [
+                    {
+                        "action_id": "a1",
+                        "action_type": "kv.fetch",
+                        "action_version": "1.0",
+                        "payload": {
+                            "source_control_endpoint": "tcp://127.0.0.1:1",
+                            "block_hashes": [1],
+                        },
+                    }
+                ],
+            }
+        },
     }
 
 
@@ -137,9 +155,10 @@ def test_generate_propagates_kv_hint_and_returns_raw_output() -> None:
         prompt, sampling, request_id = engine.calls[0]
         assert prompt["prompt_token_ids"] == [1, 2]
         assert request_id == "request-0"
-        assert sampling.extra_args == {
-            "kv_transfer_params": request["kv_transfer_params"]
-        }
+        assert sampling.extra_args is None
+        hints = engine.kv_hints[0]
+        assert hints.message_id == "request-0"
+        assert hints.actions[0].payload["block_hashes"] == [1]
         assert response["request_id"] == "request-0"
         assert response["input"] == {"text": "input", "token_ids": [1, 2]}
         assert response["output"] == {"text": "ab", "token_ids": [7, 8]}
@@ -161,6 +180,7 @@ def test_generate_omits_extra_args_without_plan() -> None:
         await WorkerAgent(engine).handle(request)
 
         assert engine.calls[0][1].extra_args is None
+        assert engine.kv_hints == [None]
 
     asyncio.run(run())
 

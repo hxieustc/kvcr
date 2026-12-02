@@ -9,8 +9,10 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+import msgspec
 from vllm import SamplingParams
 from vllm.inputs import TokensPrompt
+from vllm.v1.kv_hints import KvHintsEnvelope
 
 
 class AgentProtocolError(ValueError):
@@ -97,10 +99,15 @@ class WorkerAgent:
         if kv_transfer_params is not None and not isinstance(kv_transfer_params, dict):
             raise AgentProtocolError("kv_transfer_params must be an object")
 
+        # vLLM takes router hints as a typed generate() argument, not as part of
+        # the opaque connector parameters.
+        connector_params = dict(kv_transfer_params or {})
+        kv_hint = connector_params.pop("kv_hint", None)
+        kv_hints = (
+            msgspec.convert(kv_hint, KvHintsEnvelope) if kv_hint is not None else None
+        )
         extra_args = (
-            {"kv_transfer_params": kv_transfer_params}
-            if kv_transfer_params is not None
-            else None
+            {"kv_transfer_params": connector_params} if connector_params else None
         )
         sampling_params = SamplingParams(
             max_tokens=max_tokens,
@@ -118,6 +125,7 @@ class WorkerAgent:
             prompt,
             sampling_params,
             request_id,
+            kv_hints=kv_hints,
         ):
             if len(output.outputs) != 1:
                 raise AgentProtocolError("generation must return one completion")
