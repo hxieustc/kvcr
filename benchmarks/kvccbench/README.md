@@ -65,9 +65,10 @@ route source to be controlled by the benchmark.
 - Local managed mode currently uses one GPU per worker and TP=1. Larger worker
   counts are supported when the host has enough GPUs, free ports, memory, and
   model capacity.
-- vLLM checkout containing KVCC and NIXL dependencies.
-- Activated Python environment with the checkout installed. The `kvccbench`
-  wrapper uses `python` from `PATH` unless `KVCCBENCH_PYTHON` is set.
+- This KVCR checkout (the benchmark runs from its root) and a Python
+  environment with vLLM 0.34.0 or newer, which ships the KVCR secondary-tier
+  adapter, plus this checkout installed (`kvcr`, NIXL). The `kvccbench` wrapper
+  uses `python` from `PATH` unless `KVCCBENCH_PYTHON` is set.
 - Cached model/tokenizer, or network access for the configured model.
 - Free local TCP ports for KVCC control, worker control, and KV events.
 - Dynamo packages only when `--router dynamo` is selected.
@@ -75,19 +76,22 @@ route source to be controlled by the benchmark.
 Recommended environment variables:
 
 ```bash
-export VLLM_DIR=/images/nixl/kvcc/vllm
+export VLLM_DIR=/path/to/kvcr  # this KVCR checkout, used as the worker cwd
 export KVCCBENCH_OUTPUT_DIR=/tmp/kvccbench
 export KVCCBENCH_WORKER_GPUS=0,1
 ```
 
-Install the checkout into the selected environment when needed:
+Install vLLM and this checkout into the selected environment when needed:
 
 ```bash
-VLLM_USE_PRECOMPILED=1 \
 uv pip install \
   --python "$(command -v python)" \
-  -e . --torch-backend=auto
+  --extra-index-url https://pypi.nvidia.com/ \
+  "vllm>=0.34.0" -e .
 ```
+
+The Dynamo router additionally needs the Dynamo release pinned in
+`Dockerfile.quick-start-vllm`.
 
 If the model is already cached, force offline model loading:
 
@@ -98,7 +102,7 @@ export TRANSFORMERS_OFFLINE=1
 
 ## Quickstart
 
-Run from the vLLM repository root.
+Run from the KVCR repository root.
 
 Mockrouter correctness smoke:
 
