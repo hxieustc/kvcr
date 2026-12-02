@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-
-PROBE_PREFIX = "KVCCBENCH_EVENT "
-ROUTER_MESSAGE_PREFIX = "KVCCBENCH_ROUTER_MESSAGE "
-PEER_MESSAGE_PREFIX = "KVCCBENCH_ZMQ_MESSAGE "

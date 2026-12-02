@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd -- "${script_dir}/../../.." && pwd)"
+python_bin="${KVCRBENCH_PYTHON:-python}"
+
+if [[ "${python_bin}" == */* && ! -x "${python_bin}" ]]; then
+    printf 'kvcrbench: Python interpreter is not executable: %s\n' \
+        "${python_bin}" >&2
+    printf 'Set KVCRBENCH_PYTHON to an executable Python interpreter.\n' >&2
+    exit 1
+fi
+
+if [[ "${python_bin}" != */* ]] && ! command -v -- "${python_bin}" >/dev/null 2>&1; then
+    printf 'kvcrbench: Python interpreter not found on PATH: %s\n' \
+        "${python_bin}" >&2
+    printf 'Activate a Python environment or set KVCRBENCH_PYTHON.\n' >&2
+    exit 1
+fi
+
+export PYTHONPATH="${repo_root}${PYTHONPATH:+:${PYTHONPATH}}"
+exec "${python_bin}" -m benchmarks.kvcrbench.kvcrbench "$@"
