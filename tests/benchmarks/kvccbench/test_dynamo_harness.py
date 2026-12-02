@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import ctypes
 import hashlib
-import asyncio
 import importlib
 import json
 import os
@@ -1244,7 +1244,9 @@ def test_observable_kvcr_forwards_current_callbacks_and_observes_immediate_pin(
     def cancel_pending(pending):
         return None
 
-    stats_factory = lambda: None
+    def stats_factory():
+        return None
+
     pin_request_id = worker_entrypoint.PinRequestId(1)
     bindings = worker_entrypoint.KVCRBindings(
         request_pin=lambda keys: pin_request_id,

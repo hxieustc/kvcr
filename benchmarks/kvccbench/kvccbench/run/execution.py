@@ -7,9 +7,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from vllm.v1.core.kv_cache_utils import ExternalBlockHash
+
 from benchmarks.kvccbench.kvccbench.run.scenario import ScenarioRequest
 from benchmarks.kvccbench.kvccbench.transfer.evidence import TransferEvidence
-from vllm.v1.core.kv_cache_utils import ExternalBlockHash
 
 
 @dataclass(frozen=True)

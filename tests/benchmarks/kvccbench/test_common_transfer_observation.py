@@ -58,9 +58,7 @@ def test_transfer_observation_helper_collects_evidence_and_timing() -> None:
         source_endpoint="tcp://source",
         expected_plan={"block_hashes": [1, 2]},
         wait_for_operation=wait_for_operation,
-        parse_probe_records=lambda text: (
-            source_records if text == "source-log" else []
-        ),
+        parse_probe_records=lambda text: source_records if text == "source-log" else [],
         validate_transfer_evidence=validate_transfer_evidence,
         extract_transfer_timing=extract_transfer_timing,
         use_evidence_request_id_for_timing=True,

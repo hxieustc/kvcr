@@ -7,9 +7,10 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 
+from vllm.v1.kv_offload.base import OffloadKey, get_offload_block_hash
+
 from benchmarks.kvccbench.kvccbench.metrics import TransferMetrics
 from benchmarks.kvccbench.kvccbench.transfer.timing import extract_transfer_timing
-from vllm.v1.kv_offload.base import OffloadKey, get_offload_block_hash
 
 
 class TransferExecutionFailure(RuntimeError):

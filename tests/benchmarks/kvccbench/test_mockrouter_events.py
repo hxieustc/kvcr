@@ -8,16 +8,16 @@ from pathlib import Path
 
 import msgspec
 import pytest
-
-from benchmarks.kvccbench.kvccbench.routers.mockrouter.events import (
-    KVResidencyState,
-    decode_event_frames,
-)
 from vllm.distributed.kv_events import (
     AllBlocksCleared,
     BlockRemoved,
     BlockStored,
     KVEventBatch,
+)
+
+from benchmarks.kvccbench.kvccbench.routers.mockrouter.events import (
+    KVResidencyState,
+    decode_event_frames,
 )
 
 

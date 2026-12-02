@@ -6,6 +6,8 @@ from __future__ import annotations
 import time
 from collections.abc import Sequence
 
+from vllm.v1.core.kv_cache_utils import ExternalBlockHash
+
 from benchmarks.kvccbench.kvccbench.routers.mockrouter.errors import (
     MockRouterHarnessFailure,
 )
@@ -15,7 +17,6 @@ from benchmarks.kvccbench.kvccbench.routers.mockrouter.events import (
 from benchmarks.kvccbench.kvccbench.routers.mockrouter.worker import (
     MockRouterWorker,
 )
-from vllm.v1.core.kv_cache_utils import ExternalBlockHash
 
 
 def select_host_only_candidate(

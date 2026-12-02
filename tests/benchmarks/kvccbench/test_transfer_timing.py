@@ -7,6 +7,7 @@ import json
 from dataclasses import FrozenInstanceError
 
 import pytest
+from vllm.v1.kv_offload.base import OffloadKey, get_offload_block_hash
 
 from benchmarks.kvccbench.kvccbench.transfer.failures import (
     failed_transfer_metric,
@@ -17,7 +18,6 @@ from benchmarks.kvccbench.kvccbench.transfer.timing import (
 )
 from benchmarks.kvccbench.kvccbench.worker import entrypoint as worker_entrypoint
 from benchmarks.kvccbench.kvccbench.worker.helpers import PROBE_PREFIX
-from vllm.v1.kv_offload.base import OffloadKey, get_offload_block_hash
 
 
 def _key(byte: str) -> tuple[str, int]:

@@ -7,6 +7,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from vllm.v1.core.kv_cache_utils import ExternalBlockHash
+
 from benchmarks.kvccbench.kvccbench.config import KVCCBenchConfig
 from benchmarks.kvccbench.kvccbench.routers.common.errors import close_all
 from benchmarks.kvccbench.kvccbench.routers.common.prompts import (
@@ -45,7 +47,6 @@ from benchmarks.kvccbench.kvccbench.transfer.operations import (
     wait_for_operation,
 )
 from benchmarks.kvccbench.kvccbench.transfer.timing import extract_transfer_timing
-from vllm.v1.core.kv_cache_utils import ExternalBlockHash
 
 
 @dataclass(frozen=True)

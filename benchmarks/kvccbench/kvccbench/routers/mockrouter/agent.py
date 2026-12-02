@@ -176,9 +176,10 @@ async def _handle_connection(
 
 
 async def _serve(args: Any) -> None:
-    from benchmarks.kvccbench.kvccbench.worker import entrypoint as worker_entrypoint
     from vllm.engine.arg_utils import AsyncEngineArgs
     from vllm.v1.engine.async_llm import AsyncLLM
+
+    from benchmarks.kvccbench.kvccbench.worker import entrypoint as worker_entrypoint
 
     worker_entrypoint.install_benchmark_probes()
     worker_entrypoint.install_kvcc_test_fork_bridge(AsyncLLM)

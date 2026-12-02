@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
 from benchmarks.kvccbench.kvccbench.routers.mockrouter.agent import (
     AgentProtocolError,
@@ -23,7 +24,6 @@ from benchmarks.kvccbench.kvccbench.worker.entrypoint import (
     ObservableKVCR,
     install_benchmark_probes,
 )
-from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
 
 def test_mockrouter_agent_module_owns_worker_agent_protocol() -> None:

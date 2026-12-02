@@ -9,7 +9,6 @@ from dataclasses import dataclass
 
 import msgspec
 import zmq
-
 from vllm.distributed.kv_events import (
     AllBlocksCleared,
     BlockRemoved,

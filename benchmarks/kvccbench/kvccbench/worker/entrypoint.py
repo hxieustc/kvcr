@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import ctypes
-import dataclasses
 import hashlib
 import importlib
 import json
@@ -14,6 +13,16 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import msgspec
+from vllm.distributed.kv_transfer.kv_connector.v1.offloading.events import (
+    OffloadingEventsTracker,
+)
+from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
+
+from benchmarks.kvccbench.kvccbench.worker.helpers import (
+    PROBE_PREFIX,
+    emit_peer_message,
+    emit_router_message,
+)
 from kvcr import KVCR, KVCRBindings
 from kvcr.config import (
     KVCRBackendConfigs,
@@ -30,16 +39,6 @@ from kvcr.types import (
     PinResult,
     RegionDescriptor,
 )
-
-from benchmarks.kvccbench.kvccbench.worker.helpers import (
-    PROBE_PREFIX,
-    emit_peer_message,
-    emit_router_message,
-)
-from vllm.distributed.kv_transfer.kv_connector.v1.offloading.events import (
-    OffloadingEventsTracker,
-)
-from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
 
 def install_benchmark_probes() -> None:

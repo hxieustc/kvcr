@@ -8,9 +8,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from vllm.v1.kv_offload.base import OffloadKey, get_offload_block_hash
+
 from benchmarks.kvccbench.kvccbench.routers.common.errors import HarnessFailure
 from benchmarks.kvccbench.kvccbench.transfer.protocol import PROBE_PREFIX
-from vllm.v1.kv_offload.base import OffloadKey, get_offload_block_hash
 
 
 @dataclass(frozen=True)
