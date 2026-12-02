@@ -164,8 +164,10 @@ def resolve_harness_config(
         .expanduser()
         .resolve()
     )
-    if not (vllm_dir / "vllm").is_dir():
-        raise ValueError(f"vllm-dir must contain a vllm package: {vllm_dir}")
+    if not (vllm_dir / "tests" / "v1" / "kv_offload" / "kvcr-tests").is_dir():
+        raise ValueError(
+            f"vllm-dir must be a KVCR checkout with the e2e suite: {vllm_dir}"
+        )
 
     gpu_indices = _parse_pair(
         "gpus",

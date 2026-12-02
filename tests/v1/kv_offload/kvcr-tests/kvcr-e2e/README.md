@@ -891,7 +891,7 @@ default.
 | --- | --- | --- | --- |
 | `KVCR_E2E_MODEL` | `--model` | `Qwen/Qwen3-0.6B-FP8` | Model path or HF ID |
 | `KVCR_E2E_PYTHON` | `--python` | current interpreter | Worker Python executable |
-| `KVCR_E2E_VLLM_DIR` | `--vllm-dir` | repo root | vLLM repository root |
+| `KVCR_E2E_VLLM_DIR` | `--vllm-dir` | repo root | KVCR checkout (worker cwd; vLLM is the installed package) |
 | `KVCR_E2E_GPUS` | `--gpus` | `0,1` | Two comma-separated GPU indices |
 | `KVCR_E2E_KV_EVENT_PORTS` | `--kv-event-ports` | `23080,23081` | ZMQ KV-event ports |
 | `KVCR_E2E_SYSTEM_PORTS` | `--system-ports` | `23090,23091` | Dynamo system ports |

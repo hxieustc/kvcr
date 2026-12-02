@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import ctypes
-import dataclasses
 import hashlib
 import importlib
 import json
@@ -14,25 +13,26 @@ from typing import Any
 
 import msgspec
 from helpers import PROBE_PREFIX, emit_peer_message, emit_router_message
+from vllm.v1.kv_offload.base import OffloadKey
+from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
+
 from kvcr import KVCR, KVCRBindings
 from kvcr.config import (
     KVCRBackendConfigs,
     KVCRConfig,
     KVCRGuardConfig,
 )
-from kvcr.control_channels import (
+from kvcr.runtime.control_channels import (
     ZmqPeerControlChannel,
 )
 from kvcr.types import (
-    MemDescriptor,
+    MemoryRef,
     OpHandle,
     OpResult,
     PinRequestId,
     PinResult,
+    RegionDescriptor,
 )
-
-from vllm.v1.kv_offload.base import OffloadKey
-from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
 # Percentage of blocks withheld by the source to simulate a partial NIXL write.
 _PARTIAL_LOAD_PCT: float | None = (
@@ -64,6 +64,8 @@ def install_kvcr_test_fork_bridge(async_llm_cls: type) -> classmethod:
 
 
 def _kv_fetch_payload(hint: object) -> dict[str, object] | None:
+    if isinstance(hint, msgspec.Struct):
+        hint = msgspec.to_builtins(hint)
     if not isinstance(hint, Mapping):
         return None
     actions = hint.get("actions")
@@ -118,15 +120,33 @@ def emit(operation: str, **fields: Any) -> None:
     print(PROBE_PREFIX + json.dumps(record, sort_keys=True), flush=True)
 
 
-def descriptor_checksum(descriptors: Iterable[MemDescriptor]) -> str:
+_FRAMEWORK_REGIONS: list[RegionDescriptor] = []
+_KVCR_REGIONS: dict[str, RegionDescriptor] = {}
+
+
+def resolve_memory_ref(ref: MemoryRef) -> tuple[int, int]:
+    """Return (address, size) of a reference in framework or KVCR-owned memory."""
+    if not getattr(ref, "framework", True):
+        region = _KVCR_REGIONS.get(ref.label.partition(":")[0])
+    else:
+        region = next((r for r in _FRAMEWORK_REGIONS if r.label == ref.label), None)
+        if region is None and len(_FRAMEWORK_REGIONS) == 1:
+            region = _FRAMEWORK_REGIONS[0]
+    if region is None or not 0 <= ref.element_index < region.count:
+        raise RuntimeError(f"cannot resolve KVCR memory reference {ref!r}")
+    return region.addr + ref.element_index * (region.stride or region.size), region.size
+
+
+def descriptor_checksum(descriptors: Iterable[MemoryRef]) -> str:
     checksum = hashlib.sha256()
     for descriptor in descriptors:
-        checksum.update(ctypes.string_at(descriptor.addr, descriptor.size))
+        addr, size = resolve_memory_ref(descriptor)
+        checksum.update(ctypes.string_at(addr, size))
     return checksum.hexdigest()
 
 
-def descriptors_size(descriptors: Iterable[MemDescriptor]) -> int:
-    return sum(descriptor.size for descriptor in descriptors)
+def descriptors_size(descriptors: Iterable[MemoryRef]) -> int:
+    return sum(resolve_memory_ref(descriptor)[1] for descriptor in descriptors)
 
 
 class ChecksumPinning:
@@ -245,9 +265,10 @@ class ObservableKVCR(KVCR):
         guard_config: KVCRGuardConfig | None = None,
     ) -> None:
         pinning = ChecksumPinning(bindings.poll_pin_results)
+        _FRAMEWORK_REGIONS[:] = backend_configs.framework_regions
         super().__init__(
             config,
-            dataclasses.replace(
+            msgspec.structs.replace(
                 bindings,
                 poll_pin_results=pinning.poll_pin_results,
             ),
@@ -256,30 +277,21 @@ class ObservableKVCR(KVCR):
         )
         local_dram = self._core._local_dram
         if local_dram is not None:
-            memory_regions = getattr(local_dram, "memory_regions", None)
-            if memory_regions is None:
-                memory_regions = (local_dram.memory_region,)
-            memory_regions = tuple(memory_regions)
+            _KVCR_REGIONS.clear()
+            _KVCR_REGIONS.update(
+                {region.label: region for region in local_dram._pools.memory_regions}
+            )
             progress_submit = self._core._progress.submit
 
             def observed_progress_submit(op):
-                # Only source writes carry a completed prefix; other operations
-                # (a local copy, say) reach the loop with no such shape.
-                if hasattr(op, "completed_count"):
-                    keys = op.ordered_keys[: op.completed_count]
-                    for key, descriptors in zip(keys, op.src_descriptors):
-                        block_descriptors = (
-                            descriptors
-                            if isinstance(descriptors, list)
-                            else [descriptors]
-                        )
-                        if all(
-                            any(
-                                start <= descriptor.addr
-                                and descriptor.addr + descriptor.size <= start + length
-                                for start, length in memory_regions
-                            )
-                            for descriptor in block_descriptors
+                # Source writes carry their prepared source blocks; other
+                # operations (a local copy, say) have no such shape.
+                if hasattr(op, "source_keys") and hasattr(op, "src_descriptors"):
+                    for key, block_descriptors in zip(
+                        op.source_keys, op.src_descriptors, strict=True
+                    ):
+                        if block_descriptors and not any(
+                            ref.framework for ref in block_descriptors
                         ):
                             emit(
                                 "source_checksum",
@@ -292,7 +304,7 @@ class ObservableKVCR(KVCR):
 
             self._core._progress.submit = observed_progress_submit
         self._destination_descriptors: dict[
-            OpHandle, dict[OffloadKey, list[MemDescriptor]]
+            OpHandle, dict[OffloadKey, list[MemoryRef]]
         ] = {}
         emit(
             "init",
@@ -307,7 +319,7 @@ class ObservableKVCR(KVCR):
 
     def submit_hint(
         self,
-        hints: Mapping[str, object],
+        hints: msgspec.Struct,
         request_id: str | None = None,
     ) -> None:
         super().submit_hint(hints=hints, request_id=request_id)
@@ -323,7 +335,7 @@ class ObservableKVCR(KVCR):
 
     def deliver(
         self,
-        blocks: Mapping[OffloadKey, list[MemDescriptor]],
+        blocks: Mapping[OffloadKey, list[MemoryRef]],
         request_id: str | None = None,
     ) -> OpHandle:
         op_handle = super().deliver(blocks, request_id=request_id)
@@ -335,7 +347,7 @@ class ObservableKVCR(KVCR):
             blocks=[
                 {
                     "key": bytes(key).hex(),
-                    **dataclasses.asdict(descriptors[0]),
+                    "addr": resolve_memory_ref(descriptors[0])[0],
                     "size": descriptors_size(descriptors),
                 }
                 for key, descriptors in blocks.items()

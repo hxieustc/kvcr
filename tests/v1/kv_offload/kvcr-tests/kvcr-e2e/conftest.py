@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -44,12 +45,19 @@ OPTION_FIELDS = (
     "block_size",
 )
 
+# Reuse KVCR's unit-test fakes (FakeNixlAgent) in the harness tests.
+sys.path.append(str(Path(__file__).resolve().parents[4] / "unit"))
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("kvcr-e2e")
     group.addoption("--model", default=None, help="Model path or Hugging Face ID")
     group.addoption("--python", default=None, help="Worker Python executable")
-    group.addoption("--vllm-dir", default=None, help="vLLM repository root")
+    group.addoption(
+        "--vllm-dir",
+        default=None,
+        help="KVCR checkout used as the worker working directory",
+    )
     group.addoption(
         "--gpus",
         default=None,

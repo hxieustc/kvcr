@@ -4,12 +4,11 @@
 import os
 
 if os.environ.get("KVCR_TEST_WORKER"):
+    from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
     from worker_entrypoint import (
         ObservableControlChannel,
         ObservableKVCR,
     )
-
-    from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
     kvcr_manager.KVCR = ObservableKVCR
     kvcr_manager.ZmqPeerControlChannel = ObservableControlChannel

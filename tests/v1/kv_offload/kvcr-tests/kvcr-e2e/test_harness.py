@@ -20,6 +20,7 @@ import helpers as harness_helpers
 import msgspec
 import pytest
 import worker_entrypoint as worker_hooks
+from _kvcr_test_utils import FakeNixlAgent
 from helpers import (
     BLOCK_SIZE,
     FILL_PROMPTS,
@@ -38,23 +39,25 @@ from helpers import (
     resolve_harness_config,
     tokenize,
 )
+from vllm.v1.kv_offload.base import OffloadKey
+
 from kvcr import KVCRBindings
-from kvcr import progress as kvcr_progress
 from kvcr.config import (
     KVCRBackendConfigs,
     KVCRConfig,
     KVCRGuardConfig,
     LocalDramOptions,
 )
+from kvcr.runtime import progress as kvcr_progress
+from kvcr.runtime.progress import _TransferRef
 from kvcr.types import (
     BlockKey,
-    MemDescriptor,
+    MemoryRef,
     OpEntryResult,
     OpEntryStatus,
     PinRequestId,
+    RegionDescriptor,
 )
-
-from vllm.v1.kv_offload.base import OffloadKey
 
 TEST_CONFIG = resolve_harness_config(
     {
@@ -70,17 +73,37 @@ TEST_CONFIG = resolve_harness_config(
 WORKERS = ((0, "A", "4"), (1, "B", "5"))
 
 
-def _memory_descriptor(data: bytes) -> tuple[ctypes.Array, MemDescriptor]:
+@pytest.fixture(autouse=True)
+def _clear_framework_regions():
+    worker_hooks._FRAMEWORK_REGIONS.clear()
+    yield
+    worker_hooks._FRAMEWORK_REGIONS.clear()
+
+
+def _memory_descriptor(data: bytes) -> tuple[ctypes.Array, MemoryRef]:
     buffer = ctypes.create_string_buffer(data)
-    descriptor = MemDescriptor(
-        end_point_name="test",
-        mem_type="DRAM",
-        addr=ctypes.addressof(buffer),
-        size=len(data),
-        device_Id=0,
-        info="",
+    # The first region is the unnamed pool KVCR is configured with.
+    regions = worker_hooks._FRAMEWORK_REGIONS
+    label = f"test-{len(regions)}" if regions else ""
+    worker_hooks._FRAMEWORK_REGIONS.append(
+        RegionDescriptor(addr=ctypes.addressof(buffer), size=len(data), label=label)
     )
-    return buffer, descriptor
+    return buffer, MemoryRef(
+        end_point_name="test-transport", label=label, element_index=0
+    )
+
+
+_DEFAULT_LOCAL_DRAM = ctypes.create_string_buffer(4096)
+
+
+def _default_backend_configs() -> KVCRBackendConfigs:
+    # KVCR requires at least one DRAM backend; provide one local pool.
+    return KVCRBackendConfigs(
+        framework_regions=list(worker_hooks._FRAMEWORK_REGIONS),
+        local_dram=LocalDramOptions(
+            [("", ctypes.addressof(_DEFAULT_LOCAL_DRAM), len(_DEFAULT_LOCAL_DRAM))]
+        ),
+    )
 
 
 def _observable_kvcr(
@@ -90,8 +113,9 @@ def _observable_kvcr(
     guard_config: KVCRGuardConfig | None = None,
     nixl_agent=None,
 ):
+    regions = worker_hooks._FRAMEWORK_REGIONS
     config = config or KVCRConfig(
-        pool_layouts=[("", 4096)],
+        pool_layouts=[(r.label, r.size) for r in regions[:1]] or [("", 4096)],
         nixl_agent_name="test-transport",
         nixl_listen_port=1,
     )
@@ -102,13 +126,13 @@ def _observable_kvcr(
     )
     with patch.multiple(
         kvcr_progress,
-        nixl_agent=lambda *_: nixl_agent or object(),
+        nixl_agent=lambda *_: nixl_agent or FakeNixlAgent(),
         nixl_agent_config=lambda **kwargs: kwargs,
     ):
         return worker_hooks.ObservableKVCR(
             config,
             bindings,
-            backend_configs or KVCRBackendConfigs(),
+            backend_configs or _default_backend_configs(),
             guard_config,
         )
 
@@ -204,6 +228,7 @@ def test_observable_kvcr_uses_resolved_local_dram_for_source_checksums(monkeypat
     buffer, descriptor = _memory_descriptor(data)
     submitted = []
     emitted = []
+    addr = ctypes.addressof(buffer)
     config = KVCRConfig(
         pool_layouts=[("", len(data))],
         nixl_agent_name="test-transport",
@@ -216,7 +241,14 @@ def test_observable_kvcr_uses_resolved_local_dram_for_source_checksums(monkeypat
         self._core = SimpleNamespace(
             config=actual_config,
             _local_dram=SimpleNamespace(
-                memory_region=(descriptor.addr, descriptor.size)
+                _pools=SimpleNamespace(
+                    memory_regions=[
+                        RegionDescriptor(
+                            addr=addr,
+                            size=len(data),
+                        )
+                    ]
+                )
             ),
             _progress=SimpleNamespace(submit=submitted.append),
         )
@@ -238,9 +270,10 @@ def test_observable_kvcr_uses_resolved_local_dram_for_source_checksums(monkeypat
     )
     emitted.clear()
     operation = SimpleNamespace(
-        ordered_keys=(key,),
-        completed_count=1,
-        src_descriptors=([descriptor],),
+        source_keys=(key,),
+        src_descriptors=(
+            (_TransferRef(end_point_name="test", element_index=0, framework=False),),
+        ),
     )
 
     kvcr._core._progress.submit(operation)
@@ -279,17 +312,14 @@ def test_observable_progress_submit_ignores_operations_without_a_prefix(monkeypa
     buffer, descriptor = _memory_descriptor(b"local-kv")
     kvcr = _observable_kvcr(
         config=KVCRConfig(
-            pool_layouts=[("", descriptor.size)],
+            pool_layouts=[("", len(b"local-kv"))],
             nixl_agent_name="test-transport",
             nixl_listen_port=1,
         ),
-        nixl_agent=SimpleNamespace(
-            register_memory=lambda *_, **__: object(),
-            deregister_memory=lambda registration: True,
-        ),
+        nixl_agent=FakeNixlAgent(),
         backend_configs=KVCRBackendConfigs(
             local_dram=LocalDramOptions(
-                pools=[("", descriptor.addr, descriptor.size)],
+                pools=[("", ctypes.addressof(buffer), len(b"local-kv"))],
                 backend="UCX",
             ),
         ),
@@ -1103,7 +1133,6 @@ def test_sitecustomize_installs_spawned_engine_bridges(monkeypatch):
 
 def test_run_worker_patches_kvcr_before_calling_dynamo(monkeypatch):
     import worker_entrypoint
-
     from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
     monkeypatch.setattr(kvcr_manager, "KVCR", kvcr_manager.KVCR)
@@ -1215,7 +1244,11 @@ def test_observable_kvcr_constructor_delegates_and_emits(monkeypatch, capsys):
         poll_pin_results=lambda: (),
         release_pin=lambda pin_handle: True,
     )
-    control = SimpleNamespace(endpoint="tcp://127.0.0.1:22480", recv=lambda: [])
+    control = SimpleNamespace(
+        endpoint="tcp://127.0.0.1:22480",
+        recv=lambda: [],
+        wait_for_input=lambda wake_fd, timeout: False,
+    )
     config = KVCRConfig(
         pool_layouts=[("", 4096)],
         nixl_agent_name="transport-a",
@@ -1354,7 +1387,11 @@ def test_observable_kvcr_submit_hint_delegates_and_emits(monkeypatch, capsys):
             request_pin=lambda keys: PinRequestId(0),
             poll_pin_results=lambda: (),
             release_pin=lambda pin_handle: True,
-            framework_control=SimpleNamespace(endpoint="tcp://local", recv=lambda: []),
+            framework_control=SimpleNamespace(
+                endpoint="tcp://local",
+                recv=lambda: [],
+                wait_for_input=lambda wake_fd, timeout: False,
+            ),
         )
     )
     capsys.readouterr()
@@ -1380,18 +1417,12 @@ def test_observable_kvcr_submit_hint_delegates_and_emits(monkeypatch, capsys):
 def test_observable_kvcr_deliver_emits_flat_block_records(monkeypatch, capsys):
     monkeypatch.setenv("KVCR_TEST_WORKER", "B")
 
-    from kvcr.types import MemDescriptor
-
     from vllm.v1.kv_offload.base import OffloadKey
 
-    descriptor = MemDescriptor(
-        end_point_name="gpu-1",
-        mem_type="cuda",
-        addr=1234,
-        size=4096,
-        device_Id=1,
-        info="test block",
-    )
+    worker_hooks._FRAMEWORK_REGIONS[:] = [
+        RegionDescriptor(mem_type="cuda", device_Id=1, addr=1234, size=4096, count=1)
+    ]
+    descriptor = MemoryRef(end_point_name="test-transport", element_index=0)
 
     observable = _observable_kvcr()
     capsys.readouterr()
@@ -1400,22 +1431,18 @@ def test_observable_kvcr_deliver_emits_flat_block_records(monkeypatch, capsys):
         request_id="req-1",
     )
 
-    assert op_handle == 1
+    assert isinstance(op_handle, int)
     assert parse_probe_records(capsys.readouterr().out) == [
         {
             "operation": "deliver",
             "worker": "B",
-            "op_handle": 1,
+            "op_handle": op_handle,
             "request_id": "req-1",
             "blocks": [
                 {
                     "key": "0102",
-                    "end_point_name": "gpu-1",
-                    "mem_type": "cuda",
                     "addr": 1234,
                     "size": 4096,
-                    "device_Id": 1,
-                    "info": "test block",
                 }
             ],
         }
@@ -1425,9 +1452,9 @@ def test_observable_kvcr_deliver_emits_flat_block_records(monkeypatch, capsys):
 def test_observable_kvcr_poll_materializes_once_and_emits(monkeypatch, capsys):
     monkeypatch.setenv("KVCR_TEST_WORKER", "B")
 
-    from kvcr import KVCR
-
     from vllm.v1.kv_offload.base import OffloadKey
+
+    from kvcr import KVCR
 
     iterations = []
 

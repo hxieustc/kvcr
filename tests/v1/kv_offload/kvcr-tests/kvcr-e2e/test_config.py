@@ -26,7 +26,7 @@ def valid_paths(tmp_path: Path) -> tuple[Path, Path]:
     python.write_text("#!/bin/sh\n")
     python.chmod(0o755)
     vllm_dir = tmp_path / "vllm-checkout"
-    (vllm_dir / "vllm").mkdir(parents=True)
+    (vllm_dir / "tests" / "v1" / "kv_offload" / "kvcr-tests").mkdir(parents=True)
     return python, vllm_dir
 
 
@@ -173,8 +173,8 @@ def test_python_symlink_is_not_resolved_out_of_virtualenv(tmp_path: Path) -> Non
     assert config.python == venv_python.absolute()
 
 
-def test_vllm_dir_must_contain_package(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="must contain a vllm package"):
+def test_vllm_dir_must_be_kvcr_checkout(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="must be a KVCR checkout"):
         resolve_harness_config({"vllm_dir": str(tmp_path)}, {})
 
 

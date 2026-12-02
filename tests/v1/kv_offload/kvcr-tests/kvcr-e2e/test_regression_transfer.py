@@ -31,7 +31,6 @@ from helpers import (
     worker_ids,
     worker_overlap,
 )
-
 from vllm.v1.kv_offload.base import OffloadKey, get_offload_block_hash
 
 
@@ -216,8 +215,10 @@ def test_router_plan_drives_worker_b_kvcr_calls(
         decision_records = wait_for_probe(
             worker_b,
             "router_decision",
-            predicate=lambda record: record.get("plan") is not None
-            or record.get("no_plan_reason") is not None,
+            predicate=lambda record: (
+                record.get("plan") is not None
+                or record.get("no_plan_reason") is not None
+            ),
             timeout=90,
         )
         decision = [
@@ -494,8 +495,10 @@ def test_partial_kvcr_delivery(
         decision_records = wait_for_probe(
             worker_b,
             "router_decision",
-            predicate=lambda record: record.get("plan") is not None
-            or record.get("no_plan_reason") is not None,
+            predicate=lambda record: (
+                record.get("plan") is not None
+                or record.get("no_plan_reason") is not None
+            ),
             timeout=90,
         )
         decision = [
