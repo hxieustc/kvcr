@@ -1,0 +1,95 @@
+{
+  "run_root": "/tmp/kvccbench-qwen3-expanded-matrix-20260812-final",
+  "train_groups": [
+    64,
+    128,
+    256,
+    384,
+    512
+  ],
+  "validation_groups": [
+    320,
+    448
+  ],
+  "joint_fit": {
+    "profiles": [
+      "all_miss",
+      "all_remote",
+      "half_g1_remote"
+    ],
+    "formula": "delta = a*m + b*m^2 + remote_fixed*I(r>0) + remote_per*r",
+    "miss_linear_ms_per_block": 1.6451398453451287,
+    "miss_quadratic_ms_per_block2": 0.0011312250332370553,
+    "remote_fixed_ms": 80.35846138106697,
+    "remote_per_block_ms": 1.366182152375661,
+    "train": {
+      "count": 15,
+      "rmse_ms": 42.79796827974324,
+      "mae_ms": 28.06246464708183
+    },
+    "validation": {
+      "count": 6,
+      "rmse_ms": 36.967154069227696,
+      "mae_ms": 27.38616084211651
+    },
+    "all": {
+      "count": 21,
+      "rmse_ms": 41.21627869166949,
+      "mae_ms": 27.86923498852031
+    }
+  },
+  "ordered_fit": {
+    "all_miss": {
+      "linear_ms_per_block": 1.6451398453451282,
+      "quadratic_ms_per_block2": 0.001131225033237056,
+      "all": {
+        "count": 7,
+        "rmse_ms": 5.033613764077702,
+        "mae_ms": 4.656052372645385
+      }
+    },
+    "all_remote": {
+      "fixed_ms": 148.06660551219497,
+      "per_block_ms": 1.2573506699695127,
+      "all": {
+        "count": 7,
+        "rmse_ms": 35.43761489458465,
+        "mae_ms": 27.02939659581886
+      }
+    },
+    "half_g1_remote_monotone": {
+      "fixed_ms": 86.80080851219503,
+      "per_block_ms": 1.032130152439025,
+      "unconstrained_quadratic_fixed_ms": 17.907102620152195,
+      "unconstrained_quadratic_linear_ms_per_block": 2.4779498976507193,
+      "unconstrained_quadratic_ms_per_block2": -0.005061356690033928,
+      "constrained_quadratic": {
+        "fixed_ms": 86.80080851219503,
+        "linear_ms_per_block": 1.032130152439025,
+        "quadratic_ms_per_block2": 0.0
+      },
+      "all": {
+        "count": 7,
+        "rmse_ms": 37.34532257037381,
+        "mae_ms": 31.259277261324023
+      }
+    },
+    "important_profiles": {
+      "train": {
+        "count": 15,
+        "rmse_ms": 22.13356049155472,
+        "mae_ms": 16.846117340849272
+      },
+      "validation": {
+        "count": 6,
+        "rmse_ms": 43.555380538835884,
+        "mae_ms": 31.320220582629798
+      },
+      "all": {
+        "count": 21,
+        "rmse_ms": 29.86544790014079,
+        "mae_ms": 20.981575409929423
+      }
+    }
+  }
+}

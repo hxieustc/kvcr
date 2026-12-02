@@ -1,0 +1,81 @@
+{
+  "created_wall_time_ns": 1786522868367839589,
+  "cuda_env": {},
+  "hardware": {
+    "available": true,
+    "configured_gpu_indices": [
+      0,
+      1
+    ],
+    "gpus": [
+      {
+        "index": 0,
+        "memory_total_bytes": 48305799168,
+        "name": "NVIDIA L40S"
+      },
+      {
+        "index": 1,
+        "memory_total_bytes": 48305799168,
+        "name": "NVIDIA L40S"
+      },
+      {
+        "index": 2,
+        "memory_total_bytes": 48305799168,
+        "name": "NVIDIA L40S"
+      },
+      {
+        "index": 3,
+        "memory_total_bytes": 48305799168,
+        "name": "NVIDIA L40S"
+      }
+    ],
+    "warning": null
+  },
+  "hashing": {
+    "prefix_cache_hash_algorithm": "sha256",
+    "python_hash_seed": null,
+    "use_integer_block_hashes": null
+  },
+  "host": {
+    "name": "localhost",
+    "platform": "Linux-6.8.0-111-generic-x86_64-with-glibc2.39"
+  },
+  "kvcc_env": {},
+  "model": {
+    "block_size": 32,
+    "dtype": "bfloat16",
+    "max_model_len": 14432,
+    "name": "/images/models/Qwen/Qwen3-4B",
+    "revision": null,
+    "tokenizer_revision": null
+  },
+  "nixl_env": {},
+  "python": {
+    "executable": "/images/nixl/kvcc/.venv/bin/python",
+    "version": "3.12.12 (main, Dec 17 2025, 21:10:06) [Clang 21.1.4 ]"
+  },
+  "resolved_block_sizes": {
+    "tokens": 32
+  },
+  "run_id": "qwen3-4b-n448-half_g2_miss-20260812-082107-7020f2ab17d34f19978fadc9fda8302f",
+  "vllm_git": {
+    "branch": "harryx/kvccbench-test-qwen3-4b",
+    "sha": "b74626b43b83a10a4501fbf7dc0a810788b55dfe"
+  },
+  "worker_assignments": [
+    {
+      "gpus": [
+        0
+      ],
+      "tensor_parallel_size": 1,
+      "worker_id": 0
+    },
+    {
+      "gpus": [
+        1
+      ],
+      "tensor_parallel_size": 1,
+      "worker_id": 1
+    }
+  ]
+}

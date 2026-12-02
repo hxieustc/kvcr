@@ -1,0 +1,52 @@
+{
+  "aggregate": {
+    "bandwidth_bytes_per_second": {
+      "avg": 737536027.2769688,
+      "count": 1,
+      "p50": 737536027.2769688,
+      "p90": 737536027.2769688,
+      "p99": 737536027.2769688
+    },
+    "blocks": {
+      "completed": 16,
+      "planned": 16
+    },
+    "completion_latency_ns": {
+      "avg": 102364453.0,
+      "count": 1,
+      "p50": 102364453.0,
+      "p90": 102364453.0,
+      "p99": 102364453.0
+    },
+    "effective_wall_bandwidth_bytes_per_second": 737533224.5420747,
+    "makespan_ns": 102364842,
+    "service_bandwidth_bytes_per_second": 737536027.2769688,
+    "service_time_ns": 102364453,
+    "service_to_span_ratio": 0.999996199867138,
+    "transfer_count": {
+      "completed": 1,
+      "failed": 0,
+      "total": 1
+    },
+    "transferred_bytes": 75497472
+  },
+  "run_id": "qwen3-4b-n64-half_g1_quarter_remote-20260812-015317-b32e45ff27de4736a86508b2089a3431",
+  "schema_version": 1,
+  "transfers": [
+    {
+      "bandwidth_bytes_per_second": 737536027.2769688,
+      "checksum_matches": null,
+      "completion_latency_ns": 102364453,
+      "completion_wall_time_ns": 1786499779687221454,
+      "plan_id": "d9e92cd23da6e06d1eda2a2777a1ffaff8bbc9e635cad0d913e1fadeee947dbd",
+      "remote_blocks_completed": 16,
+      "remote_blocks_planned": 16,
+      "request_id": "request-000000",
+      "source_worker_id": 0,
+      "start_wall_time_ns": 1786499779584856612,
+      "status": "completed",
+      "target_worker_id": 1,
+      "transfer_bytes": 75497472
+    }
+  ]
+}

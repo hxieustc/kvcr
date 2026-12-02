@@ -1,0 +1,36 @@
+{
+  "aggregate": {
+    "bandwidth_bytes_per_second": {
+      "avg": null,
+      "count": 0,
+      "p50": null,
+      "p90": null,
+      "p99": null
+    },
+    "blocks": {
+      "completed": 0,
+      "planned": 0
+    },
+    "completion_latency_ns": {
+      "avg": null,
+      "count": 0,
+      "p50": null,
+      "p90": null,
+      "p99": null
+    },
+    "effective_wall_bandwidth_bytes_per_second": null,
+    "makespan_ns": null,
+    "service_bandwidth_bytes_per_second": null,
+    "service_time_ns": null,
+    "service_to_span_ratio": null,
+    "transfer_count": {
+      "completed": 0,
+      "failed": 0,
+      "total": 0
+    },
+    "transferred_bytes": 0
+  },
+  "run_id": "qwen3-4b-n128-half_g1_miss-20260812-021808-bcd984b2cc174295878dd641b7532e0f",
+  "schema_version": 1,
+  "transfers": []
+}

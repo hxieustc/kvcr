@@ -1,0 +1,342 @@
+{
+  "assignment_profile": {
+    "block_size": 32,
+    "cacheable_prompt_blocks": 448,
+    "enabled": true,
+    "group_id": "n448",
+    "local_blocks": 224,
+    "local_tier": "g1",
+    "miss_blocks": 0,
+    "remote_block_start": 224,
+    "remote_blocks": 224,
+    "source_worker_id": 0,
+    "target_worker_id": 1
+  },
+  "cache_capacity": {
+    "resolved_bytes_per_block": 4718592,
+    "workers": [
+      {
+        "configured_g1_blocks": 451,
+        "configured_g2_bytes": 8589934592,
+        "gpu_memory_utilization": 0.85,
+        "resolved_g1_bytes": 2128084992,
+        "resolved_g2_usable_blocks": 1820,
+        "resolved_g2_usable_bytes": 8587837440,
+        "worker_id": 0
+      },
+      {
+        "configured_g1_blocks": 451,
+        "configured_g2_bytes": 8589934592,
+        "gpu_memory_utilization": 0.85,
+        "resolved_g1_bytes": 2128084992,
+        "resolved_g2_usable_blocks": 1820,
+        "resolved_g2_usable_bytes": 8587837440,
+        "worker_id": 1
+      }
+    ]
+  },
+  "correctness": {
+    "failures": [],
+    "passed": true
+  },
+  "metrics": {
+    "bottleneck_indicators": {
+      "cache_miss_rate": 0.0,
+      "remote_to_all_g2_hits": 1.0,
+      "transfer_span_to_ttft": 0.6184022939189854,
+      "ttft_to_request_latency": 0.8298707628008366
+    },
+    "cache_hits": {
+      "aggregated_g2": {
+        "hit_blocks": 224,
+        "hit_rate": 0.5
+      },
+      "any_cache": {
+        "hit_blocks": 448,
+        "hit_rate": 1.0
+      },
+      "cacheable_prompt_blocks": 448,
+      "g1": {
+        "hit_blocks": 224,
+        "hit_rate": 0.5
+      },
+      "local_g2": {
+        "hit_blocks": 0,
+        "hit_rate": 0.0
+      },
+      "misses": {
+        "hit_blocks": 0,
+        "hit_rate": 0.0
+      },
+      "remote_g2": {
+        "hit_blocks": 224,
+        "hit_rate": 0.5
+      }
+    },
+    "remote_g2_transfer": {
+      "bandwidth_bytes_per_second": {
+        "avg": 3405322362.007457,
+        "count": 1,
+        "p50": 3405322362.007457,
+        "p90": 3405322362.007457,
+        "p99": 3405322362.007457
+      },
+      "completed_blocks": 224,
+      "transferred_bytes": 1056964608
+    },
+    "target_generation": {
+      "output_rate_tokens_per_second": {
+        "avg": 13.227257364940622,
+        "count": 1,
+        "p50": 13.227257364940622,
+        "p90": 13.227257364940622,
+        "p99": 13.227257364940622
+      },
+      "request_latency_ms": {
+        "avg": 604.811699,
+        "count": 1,
+        "p50": 604.811699,
+        "p90": 604.811699,
+        "p99": 604.811699
+      }
+    },
+    "tpot_ms": {
+      "avg": 14.69945042857143,
+      "count": 1,
+      "p50": 14.69945042857143,
+      "p90": 14.69945042857143,
+      "p99": 14.69945042857143
+    },
+    "ttft_ms": {
+      "avg": 501.915546,
+      "count": 1,
+      "p50": 501.915546,
+      "p90": 501.915546,
+      "p99": 501.915546
+    }
+  },
+  "pair_metrics": {
+    "0->1": {
+      "assigned_requests": 1,
+      "cache_hits": {
+        "aggregated_g2": {
+          "hit_blocks": 224,
+          "hit_rate": 0.5
+        },
+        "any_cache": {
+          "hit_blocks": 448,
+          "hit_rate": 1.0
+        },
+        "cacheable_prompt_blocks": 448,
+        "g1": {
+          "hit_blocks": 224,
+          "hit_rate": 0.5
+        },
+        "local_g2": {
+          "hit_blocks": 0,
+          "hit_rate": 0.0
+        },
+        "misses": {
+          "hit_blocks": 0,
+          "hit_rate": 0.0
+        },
+        "remote_g2": {
+          "hit_blocks": 224,
+          "hit_rate": 0.5
+        }
+      },
+      "completed_remote_blocks": 224,
+      "completed_requests": 1,
+      "failed_requests": 0,
+      "online_requests_per_second": 0.6160730859675487,
+      "request_latency_ms": {
+        "avg": 604.811699,
+        "count": 1,
+        "p50": 604.811699,
+        "p90": 604.811699,
+        "p99": 604.811699
+      },
+      "requested_remote_blocks": 224,
+      "tpot_ms": {
+        "avg": 14.69945042857143,
+        "count": 1,
+        "p50": 14.69945042857143,
+        "p90": 14.69945042857143,
+        "p99": 14.69945042857143
+      },
+      "transfer_bandwidth_bytes_per_second": {
+        "avg": 3405322362.007457,
+        "count": 1,
+        "p50": 3405322362.007457,
+        "p90": 3405322362.007457,
+        "p99": 3405322362.007457
+      },
+      "transferred_bytes": 1056964608,
+      "ttft_ms": {
+        "avg": 501.915546,
+        "count": 1,
+        "p50": 501.915546,
+        "p90": 501.915546,
+        "p99": 501.915546
+      }
+    }
+  },
+  "remote_g2": {
+    "achieved_ratio": 0.5,
+    "completed_blocks": 224,
+    "planned_blocks": 224,
+    "requested_ratio": 0.5,
+    "success_rate": 1.0
+  },
+  "requests": {
+    "coordinator_latency_ns": {
+      "count": 1,
+      "max": 1621874763.0,
+      "mean": 1621874763.0,
+      "min": 1621874763.0,
+      "p50": 1621874763.0,
+      "p90": 1621874763.0,
+      "p99": 1621874763.0
+    },
+    "inter_token_latency_ns": {
+      "count": 7,
+      "max": 20486131.0,
+      "mean": 14699450.42857143,
+      "min": 0.0,
+      "p50": 19470025.0,
+      "p90": 20052581.2,
+      "p99": 20442776.02
+    },
+    "worker_ttft_ns": {
+      "count": 1,
+      "max": 501915546.0,
+      "mean": 501915546.0,
+      "min": 501915546.0,
+      "p50": 501915546.0,
+      "p90": 501915546.0,
+      "p99": 501915546.0
+    }
+  },
+  "run_outcome": {
+    "output_tokens": {
+      "completed": 8,
+      "expected": 8
+    },
+    "requests": {
+      "completed": 1,
+      "expected": 1
+    },
+    "transfers": {
+      "completed": 1,
+      "total": 1
+    },
+    "warmups": {
+      "completed": 0,
+      "expected": 0
+    }
+  },
+  "timing": {
+    "online_execution_time_ns": 1623184039,
+    "online_requests_per_second": 0.6160730859675487,
+    "preparation_time_ns": 7187746116,
+    "scenario_requests_per_second": 0.11349529836964667,
+    "scenario_time_ns": 8810937672
+  },
+  "transfers": {
+    "bandwidth_bytes_per_second": {
+      "avg": 3405322362.007457,
+      "count": 1,
+      "p50": 3405322362.007457,
+      "p90": 3405322362.007457,
+      "p99": 3405322362.007457
+    },
+    "blocks": {
+      "completed": 224,
+      "planned": 224
+    },
+    "completion_latency_ns": {
+      "avg": 310386065.0,
+      "count": 1,
+      "p50": 310386065.0,
+      "p90": 310386065.0,
+      "p99": 310386065.0
+    },
+    "effective_wall_bandwidth_bytes_per_second": 3405326092.2357173,
+    "makespan_ns": 310385725,
+    "service_bandwidth_bytes_per_second": 3405322362.007457,
+    "service_time_ns": 310386065,
+    "service_to_span_ratio": 1.0000010954112017,
+    "transfer_count": {
+      "completed": 1,
+      "failed": 0,
+      "total": 1
+    },
+    "transferred_bytes": 1056964608
+  },
+  "worker_metrics": {
+    "1": {
+      "assigned_requests": 1,
+      "cache_hits": {
+        "aggregated_g2": {
+          "hit_blocks": 224,
+          "hit_rate": 0.5
+        },
+        "any_cache": {
+          "hit_blocks": 448,
+          "hit_rate": 1.0
+        },
+        "cacheable_prompt_blocks": 448,
+        "g1": {
+          "hit_blocks": 224,
+          "hit_rate": 0.5
+        },
+        "local_g2": {
+          "hit_blocks": 0,
+          "hit_rate": 0.0
+        },
+        "misses": {
+          "hit_blocks": 0,
+          "hit_rate": 0.0
+        },
+        "remote_g2": {
+          "hit_blocks": 224,
+          "hit_rate": 0.5
+        }
+      },
+      "completed_remote_blocks": 224,
+      "completed_requests": 1,
+      "failed_requests": 0,
+      "online_requests_per_second": 0.6160730859675487,
+      "request_latency_ms": {
+        "avg": 604.811699,
+        "count": 1,
+        "p50": 604.811699,
+        "p90": 604.811699,
+        "p99": 604.811699
+      },
+      "requested_remote_blocks": 224,
+      "tpot_ms": {
+        "avg": 14.69945042857143,
+        "count": 1,
+        "p50": 14.69945042857143,
+        "p90": 14.69945042857143,
+        "p99": 14.69945042857143
+      },
+      "transfer_bandwidth_bytes_per_second": {
+        "avg": 3405322362.007457,
+        "count": 1,
+        "p50": 3405322362.007457,
+        "p90": 3405322362.007457,
+        "p99": 3405322362.007457
+      },
+      "transferred_bytes": 1056964608,
+      "ttft_ms": {
+        "avg": 501.915546,
+        "count": 1,
+        "p50": 501.915546,
+        "p90": 501.915546,
+        "p99": 501.915546
+      }
+    }
+  }
+}

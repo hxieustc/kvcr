@@ -1,0 +1,66 @@
+[run]
+name = "qwen3-4b-n256-all_remote"
+output_dir = "/tmp/kvcrbench-qwen3-expanded-matrix-20260812-043816/runs"
+mode = "local"
+router = "mockrouter"
+seed = 0
+
+[model]
+name = "/images/models/Qwen/Qwen3-4B"
+max_model_len = 8288
+block_size = 32
+dtype = "bfloat16"
+
+[cache]
+gpu_memory_utilization = 0.85
+num_gpu_blocks_override = 259
+cpu_bytes_to_use = 8589934592
+enable_external_pinning = true
+enable_prefix_caching = true
+
+[kvcr]
+control_host = "0.0.0.0"
+control_advertise_host = "127.0.0.1"
+control_port_base = 24280
+agent_port_base = 25280
+control_timeout_ms = 5000
+eager_ctrl_connect = false
+early_remote_pin = false
+opportunistic_query = false
+operation_timeout_ms = 30000
+checksum = "off"
+checksum_sample_blocks = 1
+
+[sampling]
+temperature = 0.0
+ignore_eos = true
+
+[workload]
+mode = "synthetic"
+isl = 8224
+osl = 8
+num_requests = 1
+warmup_requests = 0
+concurrency = 1
+remote_g2_ratio = 1.00000000
+shared_prefix_ratio = 0.0
+pairing_policy = "all_ordered_pairs"
+cacheable_prompt_blocks = 256
+preparation_batch_size = 1
+assignment_enabled = true
+assignment_group_id = "n256"
+assignment_source_worker_id = 0
+assignment_target_worker_id = 1
+assignment_local_tier = "none"
+assignment_local_blocks = 0
+assignment_remote_blocks = 256
+
+[[workers]]
+id = 0
+gpus = [0]
+tensor_parallel_size = 1
+
+[[workers]]
+id = 1
+gpus = [1]
+tensor_parallel_size = 1

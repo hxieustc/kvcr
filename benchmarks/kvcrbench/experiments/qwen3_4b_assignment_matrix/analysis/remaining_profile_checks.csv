@@ -1,0 +1,29 @@
+split,group,profile,N,prefix_p_g1,prefix_p_g2,remote_r,miss_m,actual_delta_ms,diagnostic_pred_delta_ms,residual_ms,check
+train,n64,half_g1_miss,64,32.0,0.0,0.0,32.0,6.916212000000002,53.80284948507885,-46.88663748507885,compare with f_miss(m)
+train,n64,half_g1_quarter_remote,64,32.0,0.0,16.0,16.0,112.87319400000001,129.92672208525016,-17.05352808525015,approx f_miss(m)+half_g1_remote(r)
+train,n64,half_g2_miss,64,0.0,32.0,0.0,32.0,14.671667000000014,53.80284948507885,-39.13118248507884,residual estimates local G2 overhead vs G1
+train,n64,half_g2_remote,64,0.0,32.0,32.0,0.0,177.66229199999998,188.30182695121937,-10.639534951219389,residual estimates local G2 context vs pure remote
+train,n128,half_g1_miss,128,64.0,0.0,0.0,64.0,58.906335,109.92244783822719,-51.01611283822719,compare with f_miss(m)
+train,n128,half_g1_quarter_remote,128,64.0,0.0,32.0,32.0,112.74210700000002,173.63182287532268,-60.889715875322665,approx f_miss(m)+half_g1_remote(r)
+train,n128,half_g2_miss,128,0.0,64.0,0.0,64.0,74.35455500000002,109.92244783822719,-35.567892838227166,residual estimates local G2 overhead vs G1
+train,n128,half_g2_remote,128,0.0,64.0,64.0,0.0,157.17929000000004,228.5370483902438,-71.35775839024376,residual estimates local G2 context vs pure remote
+train,n256,half_g1_miss,256,128.0,0.0,0.0,128.0,217.463844,229.11189114873235,-11.64804714873236,compare with f_miss(m)
+train,n256,half_g1_quarter_remote,256,128.0,0.0,64.0,64.0,259.55049399999996,262.7795861065198,-3.229092106519829,approx f_miss(m)+half_g1_remote(r)
+train,n256,half_g2_miss,256,0.0,128.0,0.0,128.0,268.75818699999996,229.11189114873235,39.64629585126761,residual estimates local G2 overhead vs G1
+train,n256,half_g2_remote,256,0.0,128.0,128.0,0.0,287.329275,309.0074912682926,-21.6782162682926,residual estimates local G2 context vs pure remote
+validation,n320,half_g1_miss,320,160.0,0.0,0.0,160.0,265.063744,292.18173610608915,-27.11799210608916,compare with f_miss(m)
+validation,n320,half_g1_quarter_remote,320,160.0,0.0,80.0,80.0,279.780316,308.2222485476444,-28.4419325476444,approx f_miss(m)+half_g1_remote(r)
+validation,n320,half_g2_miss,320,0.0,160.0,0.0,160.0,317.238282,292.18173610608915,25.05654589391088,residual estimates local G2 overhead vs G1
+validation,n320,half_g2_remote,320,0.0,160.0,160.0,0.0,280.305247,349.24271270731697,-68.93746570731696,residual estimates local G2 context vs pure remote
+train,n384,half_g1_miss,384,192.0,0.0,0.0,192.0,396.87755599999997,357.56832993151545,39.30922606848452,compare with f_miss(m)
+train,n384,half_g1_quarter_remote,384,192.0,0.0,96.0,96.0,316.516802,354.24409820578643,-37.727296205786445,approx f_miss(m)+half_g1_remote(r)
+train,n384,half_g2_miss,384,0.0,192.0,0.0,192.0,455.896143,357.56832993151545,98.32781306848455,residual estimates local G2 overhead vs G1
+train,n384,half_g2_remote,384,0.0,192.0,192.0,0.0,332.715171,389.47793414634145,-56.762763146341456,residual estimates local G2 context vs pure remote
+validation,n448,half_g1_miss,448,224.0,0.0,0.0,224.0,465.21963600000004,425.27167262501126,39.947963374988774,compare with f_miss(m)
+validation,n448,half_g1_quarter_remote,448,224.0,0.0,112.0,112.0,448.50380399999995,400.84513508094585,47.658668919054094,approx f_miss(m)+half_g1_remote(r)
+validation,n448,half_g2_miss,448,0.0,224.0,0.0,224.0,535.683905,425.27167262501126,110.41223237498872,residual estimates local G2 overhead vs G1
+validation,n448,half_g2_remote,448,0.0,224.0,224.0,0.0,377.80571599999996,429.7131555853658,-51.907439585365864,residual estimates local G2 context vs pure remote
+train,n512,half_g1_miss,512,256.0,0.0,0.0,256.0,621.645944,495.29176418657653,126.35417981342346,compare with f_miss(m)
+train,n512,half_g1_quarter_remote,512,256.0,0.0,128.0,128.0,569.024148,448.0253591731226,120.99878882687739,approx f_miss(m)+half_g1_remote(r)
+train,n512,half_g2_miss,512,0.0,256.0,0.0,256.0,686.742672,495.29176418657653,191.45090781342344,residual estimates local G2 overhead vs G1
+train,n512,half_g2_remote,512,0.0,256.0,256.0,0.0,477.427063,469.9483770243902,7.478685975609778,residual estimates local G2 context vs pure remote

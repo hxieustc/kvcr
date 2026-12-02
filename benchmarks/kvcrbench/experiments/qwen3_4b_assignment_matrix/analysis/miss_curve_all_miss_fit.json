@@ -1,0 +1,89 @@
+{
+  "fit": {
+    "linear_ms_per_block": 1.6451398453451282,
+    "quadratic_ms_per_block2": 0.001131225033237056
+  },
+  "train_rmse_ms": 5.397584733961073,
+  "train_mae_ms": 5.136974461572175,
+  "validation_rmse_ms": 3.980657475841104,
+  "validation_mae_ms": 3.453747150328411,
+  "rows": [
+    {
+      "split": "train",
+      "group": "n64",
+      "N": 64,
+      "miss_m": 64,
+      "ttft_ms": 207.80041,
+      "all_g1_ms": 93.199075,
+      "delta_ms": 114.601335,
+      "pred_delta_ms": 109.92244783822719,
+      "residual_ms": 4.6788871617728205
+    },
+    {
+      "split": "train",
+      "group": "n128",
+      "N": 128,
+      "miss_m": 128,
+      "ttft_ms": 327.521015,
+      "all_g1_ms": 103.070681,
+      "delta_ms": 224.450334,
+      "pred_delta_ms": 229.11189114873235,
+      "residual_ms": -4.661557148732356
+    },
+    {
+      "split": "train",
+      "group": "n256",
+      "N": 256,
+      "miss_m": 256,
+      "ttft_ms": 605.678614,
+      "all_g1_ms": 103.629699,
+      "delta_ms": 502.048915,
+      "pred_delta_ms": 495.29176418657653,
+      "residual_ms": 6.757150813423493
+    },
+    {
+      "split": "validation",
+      "group": "n320",
+      "N": 320,
+      "miss_m": 320,
+      "ttft_ms": 756.233769,
+      "all_g1_ms": 112.477036,
+      "delta_ms": 643.756733,
+      "pred_delta_ms": 642.2821939139155,
+      "residual_ms": 1.4745390860845191
+    },
+    {
+      "split": "train",
+      "group": "n384",
+      "N": 384,
+      "miss_m": 384,
+      "ttft_ms": 907.897291,
+      "all_g1_ms": 116.435,
+      "delta_ms": 791.462291,
+      "pred_delta_ms": 798.5396191135326,
+      "residual_ms": -7.0773281135325306
+    },
+    {
+      "split": "validation",
+      "group": "n448",
+      "N": 448,
+      "miss_m": 448,
+      "ttft_ms": 1081.591864,
+      "all_g1_ms": 112.094869,
+      "delta_ms": 969.496995,
+      "pred_delta_ms": 964.0640397854277,
+      "residual_ms": 5.432955214572303
+    },
+    {
+      "split": "train",
+      "group": "n512",
+      "N": 512,
+      "miss_m": 512,
+      "ttft_ms": 1275.103879,
+      "all_g1_ms": 133.738474,
+      "delta_ms": 1141.365405,
+      "pred_delta_ms": 1138.8554559296003,
+      "residual_ms": 2.5099490703996707
+    }
+  ]
+}
