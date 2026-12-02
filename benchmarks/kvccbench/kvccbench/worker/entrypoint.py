@@ -13,9 +13,6 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import msgspec
-from vllm.distributed.kv_transfer.kv_connector.v1.offloading.events import (
-    OffloadingEventsTracker,
-)
 from vllm.v1.kv_offload.tiering.kvcr import manager as kvcr_manager
 
 from benchmarks.kvccbench.kvccbench.worker.helpers import (
@@ -44,30 +41,6 @@ from kvcr.types import (
 def install_benchmark_probes() -> None:
     kvcr_manager.KVCR = ObservableKVCR
     kvcr_manager.ZmqPeerControlChannel = ObservableControlChannel
-
-
-def install_kvcc_test_metadata_bridge() -> Callable[..., None]:
-    current_init = OffloadingEventsTracker.__init__
-    original_init = getattr(current_init, "_kvcc_test_metadata_bridge_original", None)
-    if original_init is not None:
-        return original_init
-
-    def metadata_bridged_init(self, config) -> None:
-        current_init(self, config)
-        self.self_describing_enabled = config.enable_kv_cache_events
-        print(
-            "[kvcc-secondary] metadata bridge tracker init "
-            f"pid={os.getpid()} enabled={self.self_describing_enabled}",
-            flush=True,
-        )
-
-    metadata_bridged_init._kvcc_test_metadata_bridge_original = current_init
-    OffloadingEventsTracker.__init__ = metadata_bridged_init
-    print(
-        f"[kvcc-secondary] metadata bridge installed pid={os.getpid()}",
-        flush=True,
-    )
-    return current_init
 
 
 def install_kvcc_test_fork_bridge(async_llm_cls: type) -> classmethod:
@@ -428,7 +401,6 @@ class ObservableKVCR(KVCR):
 
 def run_worker() -> None:
     install_benchmark_probes()
-    install_kvcc_test_metadata_bridge()
 
     main_module = importlib.import_module("dynamo.vllm.main")
     handlers_module = importlib.import_module("dynamo.vllm.handlers")

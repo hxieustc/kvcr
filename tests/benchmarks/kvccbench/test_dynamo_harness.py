@@ -1181,7 +1181,6 @@ def test_worker_entrypoint_preserves_reference_fork_bridge_names() -> None:
         node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
     }
 
-    assert "metadata_bridged_init" in function_names
     assert "fork_bridged_factory" in function_names
     assert "benchmarks.kvccbench.kvccbench.worker.helpers" in imported_modules
     assert WORKER_ENTRYPOINT.with_name("sitecustomize.py").is_file()
