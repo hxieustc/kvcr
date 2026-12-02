@@ -50,18 +50,18 @@ def kvcr_service_socket(
             [
                 str(harness_config.python),
                 "-m",
-                "kvcr.kvcr_service",
+                "kvcr.service.server",
                 "--socket-path",
                 str(socket_path),
                 "--pool-dir",
                 str(pool_dir),
-                "--pool-count",
+                "--guard-count",
                 "1",
                 "--compatibility-digest",
                 harness_config.model,
                 # G2 must hold every fill block at once, so give the pool the
                 # same budget as the pinned tier it mirrors.
-                "--pool-size-gb",
+                "--pool-sizes-gb",
                 str(harness_config.kvcr_cpu_bytes / (1 << 30)),
             ],
             stdout=log_file,
