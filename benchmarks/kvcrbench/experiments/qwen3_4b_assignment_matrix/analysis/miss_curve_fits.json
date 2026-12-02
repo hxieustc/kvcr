@@ -1,5 +1,5 @@
 {
-  "run_root": "/tmp/kvccbench-qwen3-expanded-matrix-20260812-final",
+  "run_root": "/tmp/kvcrbench-qwen3-expanded-matrix-20260812-final",
   "train_groups": [
     64,
     128,

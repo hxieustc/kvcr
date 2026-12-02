@@ -1,11 +1,11 @@
-# Qwen3-4B KVCC Assignment Cost Matrix Expanded Run
+# Qwen3-4B KVCR Assignment Cost Matrix Expanded Run
 
 ## 1. Test Setup
 
 ### Run Context
 
 This analysis consolidates the successful Qwen3-4B expanded matrix runs from the
-retry directories under `/tmp/kvccbench-qwen3-expanded-matrix-20260812*` into a
+retry directories under `/tmp/kvcrbench-qwen3-expanded-matrix-20260812*` into a
 single final artifact directory.
 
 | Parameter | Value |
@@ -17,9 +17,9 @@ single final artifact directory.
 | KV bytes/token | 147,456 bytes |
 | KV bytes/block | `32 x 147,456 = 4,718,592` bytes (4.50 MiB) |
 | Checksum mode | `off` |
-| KVCC operation timeout | 30 000 ms |
-| Phase timestamp probes | enabled (`KVCCBENCH_PHASE_TIMESTAMPS=1`) |
-| Final run root | `benchmarks/kvccbench/experiments/qwen3_4b_assignment_matrix` |
+| KVCR operation timeout | 30 000 ms |
+| Phase timestamp probes | enabled (`KVCRBENCH_PHASE_TIMESTAMPS=1`) |
+| Final run root | `benchmarks/kvcrbench/experiments/qwen3_4b_assignment_matrix` |
 
 All 56 matrix cells have one selected successful run directory in `runs/` and a
 corresponding config in `configs/`. Earlier failed attempts are retained only in
@@ -584,7 +584,7 @@ Require a safety margin because validation residuals are tens of milliseconds.
 | `analysis/remaining_profile_checks.csv` | diagnostic checks for profiles excluded from fitting |
 | `analysis/miss_curve_fits.json` | fit coefficients and fit quality |
 | `analysis/miss_curve.csv` | evaluated recompute and remote curves |
-| `analysis/transfer_phase_breakdown.csv` | fine-grained transfer timing from KVCCBENCH_EVENT logs |
+| `analysis/transfer_phase_breakdown.csv` | fine-grained transfer timing from KVCRBENCH_EVENT logs |
 | `analysis/transfer_phase_by_size.csv` | transfer phase averages by remote block count |
 | `analysis/joint_fit_important_curves.png` | joint pooled fit for important profiles |
 | `analysis/recompute_vs_remote.png` | ordered all-miss vs all-remote fitted cost curves |
