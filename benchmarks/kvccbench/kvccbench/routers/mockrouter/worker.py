@@ -139,6 +139,8 @@ def make_worker_command(
                     "control_ports": [config.control_ports[worker_index]],
                     "control_advertise_host": "127.0.0.1",
                     "operation_timeout_ms": config.operation_timeout_ms,
+                    # KVCR requires abandon_timeout_ms >= 2 * operation_timeout_ms.
+                    "abandon_timeout_ms": 2 * config.operation_timeout_ms,
                     "eager_ctrl_connect": config.eager_ctrl_connect,
                     "opportunistic_query": config.opportunistic_query,
                 }
