@@ -392,6 +392,15 @@ class ObservableKVCR(KVCR):
                             )
                             for key, success in entries.items()
                         },
+                        # Why entries failed: KVCR's reason, else the entry status.
+                        "failure_reasons": {
+                            key.hex(): (
+                                getattr(result, "reason", None)
+                                or getattr(result.status, "name", "unknown")
+                            )
+                            for key, result in entries.items()
+                            if hasattr(result, "success") and not result.success
+                        },
                     }
                     for handle, entries in completed
                 ],
