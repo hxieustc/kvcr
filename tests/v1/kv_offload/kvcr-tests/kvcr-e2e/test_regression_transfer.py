@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 import socket
 import subprocess
 import time
@@ -48,7 +49,8 @@ def kvcr_service_socket(
     with log_path.open("w") as log_file:
         process = subprocess.Popen(
             [
-                str(harness_config.python),
+                # The service needs os.pidfd_open, which some Python builds lack.
+                os.environ.get("KVCR_E2E_SERVICE_PYTHON", str(harness_config.python)),
                 "-m",
                 "kvcr.service.server",
                 "--socket-path",

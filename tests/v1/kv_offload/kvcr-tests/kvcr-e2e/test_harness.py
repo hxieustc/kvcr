@@ -269,17 +269,31 @@ def test_observable_kvcr_uses_resolved_local_dram_for_source_checksums(monkeypat
         KVCRBackendConfigs(),
     )
     emitted.clear()
+    # A deposit copy lands the key's block in KVCR-owned G2.
     operation = SimpleNamespace(
-        source_keys=(key,),
-        src_descriptors=(
-            (_TransferRef(end_point_name="test", element_index=0, framework=False),),
+        deposit_op=object(),
+        deliver_op_id=None,
+        ordered_keys=(key,),
+        local_indices=((0,),),
+        dst_descriptors=(
+            _TransferRef(end_point_name="test", element_index=0, framework=False),
         ),
     )
 
     kvcr._core._progress.submit(operation)
-
     assert submitted == [operation]
-    assert emitted == [
+    assert emitted == []
+
+    monkeypatch.setattr(
+        worker_hooks.KVCR,
+        "poll_completed",
+        lambda self: [
+            (1, {key: OpEntryResult(status=OpEntryStatus.SUCCESS)}),
+        ],
+    )
+    list(kvcr.poll_completed())
+
+    assert [e for e in emitted if e["operation"] == "source_checksum"] == [
         {
             "operation": "source_checksum",
             "key": key.hex(),
@@ -1441,6 +1455,9 @@ def test_observable_kvcr_deliver_emits_flat_block_records(monkeypatch, capsys):
             "blocks": [
                 {
                     "key": "0102",
+                    "end_point_name": "test-transport",
+                    "mem_type": "cuda",
+                    "device_Id": 1,
                     "addr": 1234,
                     "size": 4096,
                 }
