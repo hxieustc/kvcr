@@ -6,6 +6,7 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import importlib
+import itertools
 import json
 import os
 from collections.abc import Callable, Iterable, Mapping
@@ -124,8 +125,8 @@ _FRAMEWORK_REGIONS: list[RegionDescriptor] = []
 _KVCR_REGIONS: dict[str, RegionDescriptor] = {}
 
 
-def resolve_memory_ref(ref: MemoryRef) -> tuple[int, int]:
-    """Return (address, size) of a reference in framework or KVCR-owned memory."""
+def resolve_region(ref: MemoryRef) -> RegionDescriptor:
+    """Return the registration a reference points into."""
     if not getattr(ref, "framework", True):
         region = _KVCR_REGIONS.get(ref.label.partition(":")[0])
     else:
@@ -134,6 +135,12 @@ def resolve_memory_ref(ref: MemoryRef) -> tuple[int, int]:
             region = _FRAMEWORK_REGIONS[0]
     if region is None or not 0 <= ref.element_index < region.count:
         raise RuntimeError(f"cannot resolve KVCR memory reference {ref!r}")
+    return region
+
+
+def resolve_memory_ref(ref: MemoryRef) -> tuple[int, int]:
+    """Return (address, size) of a reference in framework or KVCR-owned memory."""
+    region = resolve_region(ref)
     return region.addr + ref.element_index * (region.stride or region.size), region.size
 
 
@@ -284,25 +291,24 @@ class ObservableKVCR(KVCR):
             progress_submit = self._core._progress.submit
 
             def observed_progress_submit(op):
-                # Source writes carry their prepared source blocks; other
-                # operations (a local copy, say) have no such shape.
-                if hasattr(op, "source_keys") and hasattr(op, "src_descriptors"):
-                    for key, block_descriptors in zip(
-                        op.source_keys, op.src_descriptors, strict=True
+                # A deposit copies framework blocks into KVCR-owned G2; targets
+                # later pull from that G2, so remember where each key landed.
+                # Other operations (a deliver copy, say) are not sources.
+                if (
+                    getattr(op, "deposit_op", None) is not None
+                    and getattr(op, "deliver_op_id", 0) is None
+                ):
+                    refs = iter(op.dst_descriptors)
+                    for key, indices in zip(
+                        op.ordered_keys, op.local_indices, strict=True
                     ):
-                        if block_descriptors and not any(
-                            ref.framework for ref in block_descriptors
-                        ):
-                            emit(
-                                "source_checksum",
-                                key=key.hex(),
-                                size=descriptors_size(block_descriptors),
-                                sha256=descriptor_checksum(block_descriptors),
-                                region="kvcr_g2",
-                            )
+                        self._g2_sources[key] = tuple(
+                            itertools.islice(refs, len(indices))
+                        )
                 progress_submit(op)
 
             self._core._progress.submit = observed_progress_submit
+        self._g2_sources: dict[Any, tuple[MemoryRef, ...]] = {}
         self._destination_descriptors: dict[
             OpHandle, dict[OffloadKey, list[MemoryRef]]
         ] = {}
@@ -347,6 +353,9 @@ class ObservableKVCR(KVCR):
             blocks=[
                 {
                     "key": bytes(key).hex(),
+                    "end_point_name": descriptors[0].end_point_name,
+                    "mem_type": resolve_region(descriptors[0]).mem_type,
+                    "device_Id": resolve_region(descriptors[0]).device_Id,
                     "addr": resolve_memory_ref(descriptors[0])[0],
                     "size": descriptors_size(descriptors),
                 }
@@ -360,6 +369,15 @@ class ObservableKVCR(KVCR):
         for handle, entries in completed:
             descriptors = self._destination_descriptors.get(handle, {})
             for key, result in entries.items():
+                g2_source = self._g2_sources.pop(key, None)
+                if result.success and g2_source is not None:
+                    emit(
+                        "source_checksum",
+                        key=key.hex(),
+                        size=descriptors_size(g2_source),
+                        sha256=descriptor_checksum(g2_source),
+                        region="kvcr_g2",
+                    )
                 block_descriptors = descriptors.pop(key, None)
                 if result.success and block_descriptors is not None:
                     emit(
